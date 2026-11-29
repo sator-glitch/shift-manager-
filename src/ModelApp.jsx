@@ -394,8 +394,6 @@ function StorePickView({ stores, members, me, records, workStore, onPick, onMe, 
         </button>
       )}
 
-      <PublicRanking members={members} records={records} />
-
       <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))', gap:'10px', marginBottom:'16px' }}>
         {stores.map(s => (
           <button key={s.name} onClick={() => onPick(s.name)}
@@ -416,6 +414,8 @@ function StorePickView({ stores, members, me, records, workStore, onPick, onMe, 
           </button>
         )}
       </div>
+
+      <PublicRanking members={members} records={records} />
 
       <button onClick={onAdmin}
         style={{ display:'flex', alignItems:'center', gap:'6px', padding:'10px 16px', borderRadius:'10px', border:`1px solid ${C.line}`, background:C.card, color:C.mute, fontSize:'12px', fontWeight:600, cursor:'pointer' }}>

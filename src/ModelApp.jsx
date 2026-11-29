@@ -214,7 +214,7 @@ export default function ModelApp() {
       )}
 
       {view.name === 'stores' && (
-        <StorePickView stores={stores} members={members} me={me}
+        <StorePickView stores={stores} members={members} me={me} records={records}
           onPick={s => setView({ name:'staff', store:s })}
           workStore={workStore}
           onMe={() => signIn(me.id, workStore || me.store)}
@@ -289,8 +289,95 @@ function Stat({ label, value, big }) {
   );
 }
 
+// ─── トップページの途中ランキング（月2回更新）────────────────────
+//   1〜9日   … 準備中（まだ出さない）
+//   10〜19日 … その月の10日までの順位
+//   20日〜末 … その月の20日までの順位
+//   最終結果は全体ミーティングで発表するので、ここには出さない
+function publicCutoff(d) {
+  const day = d.getDate();
+  if (day < 10) return 0;
+  return day < 20 ? 10 : 20;
+}
+
+function PublicRanking({ members, records }) {
+  const now = new Date();
+  const ym = thisMonth();
+  const cut = publicCutoff(now);
+  const monthLabel = `${now.getMonth() + 1}月`;
+
+  const box = { background:C.card, border:`1px solid ${C.line}`, borderRadius:'14px', overflow:'hidden', marginBottom:'16px' };
+  const head = { padding:'12px 16px', background:C.soft, display:'flex', alignItems:'center', gap:'8px', flexWrap:'wrap' };
+
+  if (cut === 0) {
+    return (
+      <div style={box}>
+        <div style={head}>
+          <BarChart2 size={14} color={C.mute} />
+          <span style={{ fontSize:'13px', fontWeight:700, color:C.text }}>{monthLabel}のランキング</span>
+        </div>
+        <div style={{ padding:'28px 16px', textAlign:'center' }}>
+          <div style={{ fontSize:'17px', fontWeight:700, color:C.mute, letterSpacing:'0.08em' }}>Coming Soon</div>
+          <div style={{ fontSize:'12px', color:C.mute, marginTop:'8px', lineHeight:1.8 }}>
+            {monthLabel}10日の0時に、10日までの順位が出ます
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const limit = ym + '-' + pad2(cut);
+  const by = {};
+  Object.values(records || {}).forEach(r => {
+    const d = r.date || '';
+    if (d >= ym + '-01' && d <= limit) by[r.memberId] = (by[r.memberId] || 0) + 1;
+  });
+  const all = (members || []).map(m => ({ ...m, n: by[m.id] || 0 }))
+    .filter(r => r.n > 0)
+    .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ja'));
+  // 5位に同じ人数が並ぶときは全員出す
+  const fifth = all.length >= 5 ? all[4].n : 0;
+  const top = all.filter((r, i) => i < 5 || r.n === fifth);
+  // 同じ人数は同じ順位
+  let rank = 0, prev = null;
+  const rows = top.map((r, i) => { if (r.n !== prev) { rank = i + 1; prev = r.n; } return { ...r, rank }; });
+
+  return (
+    <div style={box}>
+      <div style={head}>
+        <BarChart2 size={14} color={C.mute} />
+        <span style={{ fontSize:'13px', fontWeight:700, color:C.text }}>{monthLabel}{cut}日までのランキング</span>
+        <span style={{ fontSize:'11px', color:C.mute, fontWeight:500 }}>全店・やった人数順・上位5名</span>
+      </div>
+
+      {rows.length === 0 ? (
+        <div style={{ padding:'26px 16px', textAlign:'center', fontSize:'12px', color:C.mute }}>
+          {monthLabel}{cut}日までの記録はまだありません
+        </div>
+      ) : (
+        <div>
+          {rows.map(r => (
+            <div key={r.id} style={{ display:'flex', alignItems:'center', gap:'12px', padding:'11px 16px', borderTop:'1px solid #F7F4EE' }}>
+              <span style={{ width:'26px', fontSize:'15px', fontWeight:700, color: r.rank <= 3 ? C.gold : C.mute }}>{r.rank}</span>
+              <span style={{ flex:1, minWidth:0, fontSize:'14px', fontWeight:700, color:C.text }}>{r.name}</span>
+              <span style={{ fontSize:'11px', color:C.mute }}>{r.store || '―'}</span>
+              <span style={{ fontSize:'14px', fontWeight:700, color:C.text, width:'54px', textAlign:'right' }}>{r.n}人</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div style={{ padding:'10px 16px', borderTop:`1px solid ${C.line}`, fontSize:'11px', color:C.mute, lineHeight:1.8 }}>
+        {cut === 10
+          ? `次は${monthLabel}20日の0時に、20日までの順位に変わります`
+          : '今月はここまでの公開です。最終結果は全体ミーティングで発表します'}
+      </div>
+    </div>
+  );
+}
+
 // ─── 最初のページ：店舗を選ぶ ───────────────────────────────────
-function StorePickView({ stores, members, me, workStore, onPick, onMe, onAdmin }) {
+function StorePickView({ stores, members, me, records, workStore, onPick, onMe, onAdmin }) {
   const countOf = s => members.filter(m => (m.store || '') === poolOf(stores, s)).length;
   const noStore = members.filter(m => !m.store);
   return (
@@ -306,6 +393,8 @@ function StorePickView({ stores, members, me, workStore, onPick, onMe, onAdmin }
           {workStore && <div style={{ fontSize:'11px', opacity:0.75, marginTop:'3px' }}>{workStore}</div>}
         </button>
       )}
+
+      <PublicRanking members={members} records={records} />
 
       <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))', gap:'10px', marginBottom:'16px' }}>
         {stores.map(s => (

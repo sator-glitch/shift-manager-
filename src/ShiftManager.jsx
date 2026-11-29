@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Trash2, Calendar, Users, Shuffle, X, ChevronLeft, ChevronRight, Download, Tag, Upload, Save, CalendarOff, BookOpen, Pencil, Droplets } from 'lucide-react';
+import { brandColor, needsBorder } from './storeColors.js';
 import CurriculumApp from './Curriculum.jsx';
 import JudgmentPanel, { countInfoOf, splitCountName, asEntryList } from './JudgmentPanel.jsx';
 import JudgmentStats from './JudgmentStats.jsx';
@@ -68,6 +69,8 @@ const STORE_COLOR_PALETTE = [
   '#9D4EDD', '#06A77D', '#EF476F', '#118AB2',
 ];
 function storeColor(stores, name) {
+  const brand = brandColor(name);          // 看板の色があればそれを使う
+  if (brand) return brand;
   const idx = (stores || []).indexOf(name);
   if (idx < 0) return '#9C9486';
   return STORE_COLOR_PALETTE[idx % STORE_COLOR_PALETTE.length];
@@ -77,7 +80,8 @@ function StoreDot({ stores, store, size = 8 }) {
   if (!store) return null;
   return (
     <span title={store} style={{ width: size + 'px', height: size + 'px', borderRadius: '50%',
-      background: storeColor(stores, store), flexShrink: 0, display: 'inline-block' }} />
+      background: storeColor(stores, store), flexShrink: 0, display: 'inline-block',
+      border: needsBorder(storeColor(stores, store)) ? '1px solid #D8D2C6' : 'none', boxSizing: 'border-box' }} />
   );
 }
 

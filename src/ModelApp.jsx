@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { ChevronLeft, Plus, Trash2, Lock, BarChart2, Users, Calendar, X, GripVertical, Store, Copy } from 'lucide-react';
+import { brandColor, needsBorder } from './storeColors.js';
 
 // ===========================================================================
 // モデル代管理
@@ -360,7 +361,8 @@ function PublicRanking({ members, records }) {
             <div key={r.id} style={{ display:'flex', alignItems:'center', gap:'12px', padding:'11px 16px', borderTop:'1px solid #F7F4EE' }}>
               <span style={{ width:'26px', fontSize:'15px', fontWeight:700, color: r.rank <= 3 ? C.gold : C.mute }}>{r.rank}</span>
               <span style={{ flex:1, minWidth:0, fontSize:'14px', fontWeight:700, color:C.text }}>{r.name}</span>
-              <span style={{ fontSize:'11px', color:C.mute }}>{r.store || '―'}</span>
+              <span style={{ fontSize:'11px', color:C.mute, display:'inline-flex', alignItems:'center', gap:'5px' }}>
+                {r.store && <span style={dotStyle(r.store)} />}{r.store || '―'}</span>
               <span style={{ fontSize:'14px', fontWeight:700, color:C.text, width:'54px', textAlign:'right' }}>{r.n}人</span>
             </div>
           ))}
@@ -397,13 +399,16 @@ function StorePickView({ stores, members, me, records, workStore, onPick, onMe, 
       <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))', gap:'10px', marginBottom:'16px' }}>
         {stores.map(s => (
           <button key={s.name} onClick={() => onPick(s.name)}
-            style={{ textAlign:'left', padding:'16px 18px', borderRadius:'14px', border:`1px solid ${C.line}`, background:C.card, cursor:'pointer' }}>
-            <div style={{ display:'flex', alignItems:'center', gap:'6px', fontSize:'15px', fontWeight:700, color:C.text }}>
-              <Store size={14} color={C.mute} /> {s.name}
-            </div>
-            <div style={{ fontSize:'11px', color:C.mute, marginTop:'5px' }}>
-              {countOf(s.name)}名{s.sameAs && <span style={{ marginLeft:'6px' }}>{s.sameAs}と同じ</span>}
-            </div>
+            style={{ textAlign:'left', padding:0, borderRadius:'14px', border:`1px solid ${C.line}`, background:C.card, cursor:'pointer', display:'flex', overflow:'hidden' }}>
+            <span style={{ width:'10px', background: storeCol(s.name), flexShrink:0 }} />
+            <span style={{ padding:'16px 18px', flex:1 }}>
+              <span style={{ display:'flex', alignItems:'center', gap:'6px', fontSize:'15px', fontWeight:700, color:C.text }}>
+                <Store size={14} color={C.mute} /> {s.name}
+              </span>
+              <span style={{ display:'block', fontSize:'11px', color:C.mute, marginTop:'5px' }}>
+                {countOf(s.name)}名{s.sameAs && <span style={{ marginLeft:'6px' }}>{s.sameAs}と同じ</span>}
+              </span>
+            </span>
           </button>
         ))}
         {noStore.length > 0 && (
@@ -885,8 +890,9 @@ function StoreAdminPage({ store, stores, members, menus, records, saving,
       <button onClick={onBack} style={{ display:'inline-flex', alignItems:'center', gap:'4px', fontSize:'11px', color:C.mute, background:'none', border:'none', padding:0, cursor:'pointer', marginBottom:'4px' }}>
         <ChevronLeft size={12} /> {store}に戻る
       </button>
-      <h1 style={{ fontSize:'20px', fontWeight:700, margin:'0 0 14px', color:C.text }}>
-        {store}<span style={{ fontSize:'11px', fontWeight:700, padding:'3px 9px', borderRadius:'999px', marginLeft:'10px', background:C.soft, color:C.mute }}>店舗管理</span>
+      <h1 style={{ fontSize:'20px', fontWeight:700, margin:'0 0 14px', color:C.text, display:'flex', alignItems:'center', gap:'10px' }}>
+        <span style={{ width:'13px', height:'25px', borderRadius:'5px', background: storeCol(store), border:`1px solid ${C.line}` }} />
+        {store}<span style={{ fontSize:'11px', fontWeight:700, padding:'3px 9px', borderRadius:'999px', background:C.soft, color:C.mute }}>店舗管理</span>
       </h1>
 
       <div style={{ display:'flex', gap:'4px', background:C.soft, borderRadius:'10px', padding:'4px', marginBottom:'16px', width:'fit-content', flexWrap:'wrap' }}>
@@ -1026,7 +1032,8 @@ function MasterPage({ stores, members, menus, records, saving, masterPw,
               <tbody>
                 {perStore.map(s => (
                   <tr key={s.name} style={{ borderTop:'1px solid #F2EEE5' }}>
-                    <td style={{ ...td, fontWeight:600 }}>{s.name}</td>
+                    <td style={{ ...td, fontWeight:600 }}>
+                      <span style={{ ...dotStyle(s.name), marginRight:'7px', verticalAlign:'-1px' }} />{s.name}</td>
                     <td style={{ ...td, textAlign:'right', fontWeight:700 }}>{s.n}人</td>
                     <td style={{ ...td, textAlign:'right', color:C.mute }}>{s.done}／{s.staff}名</td>
                     <td style={{ ...td, textAlign:'right', color:C.mute }}>{yen(s.cost)}</td>

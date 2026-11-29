@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { ChevronLeft, Plus, Trash2, Star, Search, BarChart2, ClipboardList, Users, GripVertical, Lock, X } from 'lucide-react';
+import { brandColor, needsBorder } from './storeColors.js';
 
 // ─── Firebase キー ───────────────────────────────────────────────
 const DATA_KEY       = 'shampoo_check_v1';
@@ -1581,7 +1582,9 @@ function PeopleView({ people, results, onSave, saving, scorePw, peoplePw, statsP
         </div>
         <div style={{ display:'flex', flexWrap:'wrap', gap:'6px', marginBottom:'10px' }}>
           {stores.map(x => (
-            <span key={x} style={{ display:'inline-flex', alignItems:'center', gap:'5px', padding:'5px 8px 5px 11px', borderRadius:'999px', background:C.soft, fontSize:'12px', color:C.text }}>
+            <span key={x} style={{ display:'inline-flex', alignItems:'center', gap:'5px', padding:'5px 8px 5px 9px', borderRadius:'999px', background:C.soft, fontSize:'12px', color:C.text }}>
+              <span style={{ width:'10px', height:'10px', borderRadius:'50%', background: brandColor(x) || '#D8D2C6',
+                border: needsBorder(brandColor(x) || '') ? '1px solid #D8D2C6' : 'none', boxSizing:'border-box' }} />
               {x}
               <span style={{ fontSize:'10px', color:C.mute }}>{[...(draft.members||[]), ...(draft.newgrads||[])].filter(m => m.store === x).length}</span>
               <button onClick={() => delStore(x)} style={{ background:'none', border:'none', cursor:'pointer', color:C.mute, padding:0, display:'flex' }}><X size={12} /></button>

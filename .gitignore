@@ -12,3 +12,4 @@ vite.config.js.timestamp-*
 .DS_Store
 /GitHubログインやり直し.command
 /_push_log.txt
+/shift-manager-push.command

@@ -2,6 +2,11 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { ChevronLeft, Plus, Trash2, Lock, BarChart2, Users, Calendar, X, GripVertical, Store, Copy } from 'lucide-react';
 import { brandColor, needsBorder } from './storeColors.js';
 
+// 店舗の色（看板の色）。白い色のときは点に枠線を付ける
+const storeCol = name => brandColor(name) || '#D8D2C6';
+const dotStyle = name => ({ width:'10px', height:'10px', borderRadius:'50%', display:'inline-block',
+  background: storeCol(name), border: needsBorder(storeCol(name)) ? '1px solid #D8D2C6' : 'none', boxSizing:'border-box' });
+
 // ===========================================================================
 // モデル代管理
 //

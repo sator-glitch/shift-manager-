@@ -74,9 +74,24 @@ function fyOf(ds) { if (!ds) return null; const [y, m] = ds.split('-').map(Numbe
 function fyLabel(y) { return `${y}年10月〜${y + 1}年9月`; }
 function fyMonths(y) { return Array.from({ length: 12 }, (_, i) => { const n = 10 + i; return n <= 12 ? `${y}-${pad2(n)}` : `${y + 1}-${pad2(n - 12)}`; }); }
 function fysOf(records) {
-  const set = new Set(Object.values(records || {}).map(r => fyOf(r.date || '')).filter(v => v != null));
-  set.add(fyOf(today()));
-  return [...set].sort((a, b) => b - a);
+  const years = Object.values(records || {}).map(r => fyOf(r.date || '')).filter(v => v != null);
+  const now = fyOf(today());
+  const from = years.length > 0 ? Math.min(...years, now) : now;
+  const out = [];
+  for (let y = now; y >= from; y--) out.push(y);
+  return out;
+}
+// from から to までの月をぜんぶ並べる（記録がない月も入れる）
+function monthRange(from, to) {
+  const out = [];
+  let [y, m] = from.split('-').map(Number);
+  const [ty, tm] = to.split('-').map(Number);
+  let guard = 0;
+  while ((y < ty || (y === ty && m <= tm)) && guard++ < 600) {
+    out.push(`${y}-${pad2(m)}`);
+    m += 1; if (m > 12) { m = 1; y += 1; }
+  }
+  return out;
 }
 
 const selStyle = { padding:'10px 12px', borderRadius:'9px', border:`1px solid ${C.line}`, fontSize:'13px', background:'#FFF', color:C.text, fontFamily:'inherit' };
@@ -560,7 +575,6 @@ function MeView({ me, workStore, menus, records, saving, onSave, onRemove, onBac
   const mine = useMemo(() => Object.values(records)
     .filter(r => r.memberId === me.id)
     .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || '')), [records, me.id]);
-  const months = monthsOf(Object.fromEntries(mine.map(r => [r.id, r])));
   const list = mine.filter(r => (r.date || '').startsWith(ym));
   const cost = list.reduce((n, r) => n + (r.cost || 0), 0);
   const menuById = Object.fromEntries((menus || []).map(m => [m.id, m]));
@@ -576,20 +590,30 @@ function MeView({ me, workStore, menus, records, saving, onSave, onRemove, onBac
     const map = {};
     mine.forEach(r => {
       const k = (r.date || '').slice(0, 7); if (!k) return;
-      const e = map[k] || (map[k] = { ym:k, n:0, cost:0 }); e.n += 1; e.cost += (r.cost || 0);
+      const e = map[k] || (map[k] = { n:0, cost:0 }); e.n += 1; e.cost += (r.cost || 0);
     });
-    return Object.values(map).sort((a, b) => b.ym.localeCompare(a.ym));
+    const now = thisMonth();
+    const fyStart = `${fyOf(today())}-10`;                 // 今の年度の始まり
+    const keys = Object.keys(map).concat([fyStart, now]).sort();
+    return monthRange(keys[0], now).reverse()
+      .map(k => ({ ym:k, n:(map[k] || {}).n || 0, cost:(map[k] || {}).cost || 0 }));
   }, [mine]);
 
-  // 年度ごとの合計（10月はじまり・9月しめ）
+  // 年度ごとの合計（10月はじまり・9月しめ）。記録がない年度も0として出す
   const byFy = useMemo(() => {
     const map = {};
     mine.forEach(r => {
       const y = fyOf(r.date || ''); if (y == null) return;
-      const e = map[y] || (map[y] = { y, n:0, cost:0 }); e.n += 1; e.cost += (r.cost || 0);
+      const e = map[y] || (map[y] = { n:0, cost:0 }); e.n += 1; e.cost += (r.cost || 0);
     });
-    return Object.values(map).sort((a, b) => b.y - a.y);
+    const now = fyOf(today());
+    const from = Math.min(now, ...Object.keys(map).map(Number));
+    const out = [];
+    for (let y = now; y >= from; y--) out.push({ y, n:(map[y] || {}).n || 0, cost:(map[y] || {}).cost || 0 });
+    return out;
   }, [mine]);
+
+  const months = byMonth.map(m => m.ym);
 
   function startNew() {
     setEditing({ id: uid(), memberId: me.id, store: workStore || me.store || '', date: today(), menuIds: [], cost: 0, createdAt: new Date().toISOString() });
@@ -641,7 +665,7 @@ function MeView({ me, workStore, menus, records, saving, onSave, onRemove, onBac
           </div>
         </div>
 
-        {byMonth.length > 0 && (
+        {(
           <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:'12px', overflow:'hidden', marginBottom:'14px' }}>
             <div style={{ padding:'11px 14px', background:C.soft, fontSize:'13px', fontWeight:700 }}>
               月ごと<span style={{ fontSize:'11px', color:C.mute, fontWeight:500, marginLeft:'8px' }}>押すとその月の中身が下に出ます</span>
@@ -660,7 +684,7 @@ function MeView({ me, workStore, menus, records, saving, onSave, onRemove, onBac
           </div>
         )}
 
-        {byFy.length > 0 && (
+        {(
           <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:'12px', overflow:'hidden', marginBottom:'16px' }}>
             <div style={{ padding:'11px 14px', background:C.soft, fontSize:'13px', fontWeight:700 }}>
               年度ごと<span style={{ fontSize:'11px', color:C.mute, fontWeight:500, marginLeft:'8px' }}>10月はじまり・9月しめ</span>
@@ -1077,7 +1101,12 @@ function MasterPage({ stores, members, menus, records, saving, masterPw,
   const [span, setSpan] = useState('month');          // month（月ごと）| year（年度ごと）
   const [ym, setYm] = useState(thisMonth());
   const [fy, setFy] = useState(fyOf(today()));
-  const months = monthsOf(records);
+  const months = (() => {
+    const ks = Object.values(records).map(r => (r.date || '').slice(0, 7)).filter(Boolean);
+    const now = thisMonth();
+    const start = [...ks, `${fyOf(today())}-10`, now].sort()[0];
+    return monthRange(start, now).reverse();
+  })();
   const fys = fysOf(records);
 
   const isYear = span === 'year';

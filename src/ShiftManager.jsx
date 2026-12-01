@@ -2088,9 +2088,9 @@ export default function ShiftManager() {
                   onDragStart={() => isUnlocked && handleTrainerDragStart(t.id)}
                   onDragOver={(e) => isUnlocked && handleTrainerDragOver(e, t.id)}
                   onDragEnd={() => isUnlocked && handleTrainerDragEnd()}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#FAF8F4', borderRadius: '8px', opacity: draggedTrainerId === t.id ? 0.5 : 1, gap: '8px' }}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', padding: '8px 12px', background: '#FAF8F4', borderRadius: '8px', opacity: draggedTrainerId === t.id ? 0.5 : 1, gap: '8px' }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: '130px', flex: '1 1 170px' }}>
                     {isUnlocked && editingPersonId !== t.id && (
                       <span style={{ cursor: 'grab', color: '#C9C2B2', fontSize: '14px', lineHeight: 1, userSelect: 'none', flexShrink: 0 }} title="ドラッグして並べ替え">⠿</span>
                     )}
@@ -2105,7 +2105,7 @@ export default function ShiftManager() {
                       </span>
                     )}
                   </div>
-                  <div style={{ display: 'flex', gap: '4px', flexShrink: 0, alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
                     {editingPersonId === t.id ? (
                       <>
                         <button onClick={() => saveRenamePerson('trainer')} style={{ fontSize: '11px', fontWeight: 700, fontFamily: 'inherit', padding: '5px 11px', borderRadius: '6px', border: 'none', background: '#2B2823', color: '#FAF8F4', cursor: 'pointer' }}>保存</button>
@@ -2114,7 +2114,7 @@ export default function ShiftManager() {
                     ) : (
                       <>
                         {isUnlocked && stores.length > 0 && (
-                          <div style={{ display: 'flex', gap: '3px' }}>
+                          <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                             {stores.map(st => {
                               const on = t.store === st;
                               return (
@@ -2162,7 +2162,7 @@ export default function ShiftManager() {
                   onDragStart={() => isUnlocked && handleAssistantDragStart(a.id)}
                   onDragOver={(e) => isUnlocked && handleAssistantDragOver(e, a.id)}
                   onDragEnd={() => isUnlocked && handleAssistantDragEnd()}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#FAF8F4', borderRadius: '8px', opacity: draggedAssistantId === a.id ? 0.5 : 1, gap: '8px' }}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', padding: '8px 12px', background: '#FAF8F4', borderRadius: '8px', opacity: draggedAssistantId === a.id ? 0.5 : 1, gap: '8px' }}
                 >
                   {isUnlocked && editingPersonId !== a.id && (
                     <span style={{ cursor: 'grab', color: '#C9C2B2', fontSize: '14px', lineHeight: 1, userSelect: 'none', flexShrink: 0 }} title="ドラッグして並べ替え">⠿</span>
@@ -2173,11 +2173,11 @@ export default function ShiftManager() {
                       onKeyDown={e => { if (e.key === 'Enter') saveRenamePerson('assistant'); if (e.key === 'Escape') cancelRenamePerson(); }}
                       style={{ flex: 1, minWidth: 0, padding: '5px 9px', borderRadius: '6px', border: '1px solid #2B2823', fontSize: '13px', fontFamily: 'inherit', background: '#FFFFFF', color: '#2B2823' }} />
                   ) : (
-                    <span style={{ fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '1 1 150px', minWidth: '120px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <StoreDot stores={stores} store={a.store} />{a.name}
                     </span>
                   )}
-                  <div style={{ display: 'flex', gap: '4px', flexShrink: 0, alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
                     {editingPersonId === a.id ? (
                       <>
                         <button onClick={() => saveRenamePerson('assistant')} style={{ fontSize: '11px', fontWeight: 700, fontFamily: 'inherit', padding: '5px 11px', borderRadius: '6px', border: 'none', background: '#2B2823', color: '#FAF8F4', cursor: 'pointer' }}>保存</button>
@@ -2186,7 +2186,7 @@ export default function ShiftManager() {
                     ) : (
                       <>
                         {isUnlocked && stores.length > 0 && (
-                          <div style={{ display: 'flex', gap: '3px' }}>
+                          <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                             {stores.map(st => {
                               const on = a.store === st;
                               return (

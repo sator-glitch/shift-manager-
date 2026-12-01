@@ -554,6 +554,15 @@ function MeView({ me, workStore, menus, records, saving, onSave, onRemove, onBac
   const cost = list.reduce((n, r) => n + (r.cost || 0), 0);
   const menuById = Object.fromEntries((menus || []).map(m => [m.id, m]));
 
+  // 今までの合計（店舗を問わず、その人の記録ぜんぶ）
+  const allMine = useMemo(() => Object.values(records)
+    .filter(r => r.memberId === me.id)
+    .sort((a, b) => (a.date || '').localeCompare(b.date || '')), [records, me.id]);
+  const totalCount = allMine.length;
+  const totalCost = allMine.reduce((n, r) => n + (r.cost || 0), 0);
+  const firstDate = totalCount > 0 ? allMine[0].date : '';
+  const storesUsed = [...new Set(allMine.map(r => r.store || '').filter(Boolean))];
+
   function startNew() {
     setEditing({ id: uid(), memberId: me.id, store: workStore || me.store || '', date: today(), menuIds: [], cost: 0, createdAt: new Date().toISOString() });
   }
@@ -588,13 +597,29 @@ function MeView({ me, workStore, menus, records, saving, onSave, onRemove, onBac
           onCancel={() => setEditing(null)}
           onSave={async r => { await onSave(r); setEditing(null); setYm((r.date || '').slice(0, 7)); }} />
       ) : (<>
+        <div style={{ background:C.text, color:'#FFF', borderRadius:'13px', padding:'15px 18px', marginBottom:'16px',
+          display:'flex', gap:'26px', flexWrap:'wrap', alignItems:'flex-end' }}>
+          <div>
+            <div style={{ fontSize:'11px', fontWeight:700, opacity:0.65, marginBottom:'3px' }}>今までにやった人数</div>
+            <div style={{ fontSize:'26px', fontWeight:700, lineHeight:1 }}>{totalCount}<span style={{ fontSize:'14px', marginLeft:'2px' }}>人</span></div>
+          </div>
+          <div>
+            <div style={{ fontSize:'11px', fontWeight:700, opacity:0.65, marginBottom:'3px' }}>今までの材料費</div>
+            <div style={{ fontSize:'26px', fontWeight:700, lineHeight:1 }}>{yen(totalCost)}</div>
+          </div>
+          <div style={{ marginLeft:'auto', fontSize:'11px', opacity:0.65, lineHeight:1.7, textAlign:'right' }}>
+            {firstDate ? fmtDate(firstDate) + ' から' : 'まだ記録がありません'}
+            {storesUsed.length > 1 && <><br />{storesUsed.join('・')}の合計</>}
+          </div>
+        </div>
+
         <select value={ym} onChange={e => setYm(e.target.value)} style={{ ...selStyle, marginBottom:'12px' }}>
           {months.map(m => <option key={m} value={m}>{fmtMonth(m)}</option>)}
         </select>
 
         <div style={{ display:'flex', gap:'8px', marginBottom:'14px' }}>
-          <Stat label="やった人数" value={list.length + '人'} big />
-          <Stat label="材料費の合計" value={yen(cost)} />
+          <Stat label={fmtMonth(ym) + 'のやった人数'} value={list.length + '人'} big />
+          <Stat label={fmtMonth(ym) + 'の材料費'} value={yen(cost)} />
         </div>
 
         {list.length === 0 ? (

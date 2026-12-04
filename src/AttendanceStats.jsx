@@ -18,7 +18,12 @@ export default function AttendanceStats({ practiceDays, nameById }) {
   Object.entries(practiceDays || {}).forEach(([ds, day]) => {
     const pairings = (day && day.dayPairings) || {};
     const aids = [];
-    Object.values(pairings).forEach(list => (list || []).forEach(a => { if (a) aids.push(a); }));
+    if (day && day.dayAllTrainers) {
+      // 割り振りなし・トレーナー全員の日は、参加アシスタント全員が母数
+      (day.dayParticipants || []).forEach(a => { if (a) aids.push(a); });
+    } else {
+      Object.values(pairings).forEach(list => (list || []).forEach(a => { if (a) aids.push(a); }));
+    }
     if (aids.length === 0) return;
     dayCount += 1;
     const att = (day && day.attendance) || {};

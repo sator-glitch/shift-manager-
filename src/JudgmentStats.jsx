@@ -17,7 +17,7 @@ export default function JudgmentStats({ practiceDays, nameById }) {
     Object.values((day && day.judgments) || {}).forEach(list => {
       (Array.isArray(list) ? list : [list]).forEach(j => {
       // ノーカウントとモデルキャンセルは、モデルの都合であって判断ではないので数えない
-      if (!j || j.status || !j.trainerId || !j.trainerCall || !j.leaderCall) return;
+      if (!j || j.status || j.mode === 'all' || !j.trainerId || !j.trainerCall || !j.leaderCall) return;
       const r = rows[j.trainerId] || (rows[j.trainerId] = { total: 0, agree: 0, lenient: 0, strict: 0 });
       r.total += 1;
       if (j.trainerCall === j.leaderCall) r.agree += 1;

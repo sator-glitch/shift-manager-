@@ -21,6 +21,10 @@ import { X, Plus } from 'lucide-react';
 // 補講は勉強会以外の日に終わるので、従来どおりカリキュラム画面で日付を入れる。
 //
 // 1日に2項目合格することがあるため、1人につき複数の判定を持てる（判定は配列）。
+//
+// Step 4 で「割り振りなし・トレーナー全員」にした日は、担当とリーダーの判定を分けず、
+// 全員で話した結果を最終ジャッジとして1つだけ入れる（mode: 'all'）。trainerCall と
+// leaderCall を持たないので、判定の一致率には数えない。
 // ===========================================================================
 
 // 「デンマン人頭1」「ブリーチ人頭(リタッチ3)」のような連番項目を分解する
@@ -129,14 +133,19 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
   const [openFor, setOpenFor] = useState({});
   const label = (id, type) => (typeof nameById === 'function' ? (nameById(id, type) || '（名前なし）') : id);
 
+  const allMode = !!(day && day.dayAllTrainers);
   const pairs = [];
-  Object.entries((day && day.dayPairings) || {}).forEach(([tid, aids]) => {
-    (aids || []).forEach(aid => pairs.push({ trainerId: tid, assistantId: aid }));
-  });
+  if (allMode) {
+    ((day && day.dayParticipants) || []).forEach(aid => pairs.push({ trainerId: null, assistantId: aid }));
+  } else {
+    Object.entries((day && day.dayPairings) || {}).forEach(([tid, aids]) => {
+      (aids || []).forEach(aid => pairs.push({ trainerId: tid, assistantId: aid }));
+    });
+  }
 
   const title = <div style={{ fontSize: '11px', fontWeight: 700, color: '#4361EE', marginBottom: '4px' }}>Step 5｜合否の判定</div>;
   if (pairs.length === 0) {
-    return <div>{title}<div style={{ fontSize: '12px', color: '#B0A99A' }}>Step 4で担当を割り振ると、ここに判定欄が出ます。</div></div>;
+    return <div>{title}<div style={{ fontSize: '12px', color: '#B0A99A' }}>{allMode ? 'Step 3で参加アシスタントを選ぶと、ここに判定欄が出ます。' : 'Step 4で担当を割り振ると、ここに判定欄が出ます。'}</div></div>;
   }
 
   const attendance = (day && day.attendance) || {};
@@ -184,15 +193,22 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
   return (
     <div>
       {title}
-      <div style={{ fontSize: '11px', color: '#8A8378', marginBottom: '10px', lineHeight: 1.7 }}>
-        リーダーが先に「どう？」と聞き、トレーナーの答えを入れてから自分の判定を入れてください。
-        逆の順番だと、トレーナーの判定がただの追認になりデータになりません。
-      </div>
+      {allMode ? (
+        <div style={{ fontSize: '11px', color: '#8A8378', marginBottom: '10px', lineHeight: 1.7 }}>
+          割り振りなしの日です。トレーナー全員で話して決めた結果を入れてください。
+        </div>
+      ) : (
+        <div style={{ fontSize: '11px', color: '#8A8378', marginBottom: '10px', lineHeight: 1.7 }}>
+          リーダーが先に「どう？」と聞き、トレーナーの答えを入れてから自分の判定を入れてください。
+          逆の順番だと、トレーナーの判定がただの追認になりデータになりません。
+        </div>
+      )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {pairs.map(({ trainerId, assistantId }) => {
           const entries = asEntryList(((day && day.judgments) || {})[assistantId]);
-          const trainerName = label(trainerId, 'trainer');
+          const trainerName = allMode ? 'トレーナー全員' : label(trainerId, 'trainer');
+          const addExtra = allMode ? { mode: 'all' } : undefined;
           const assistantName = label(assistantId, 'assistant');
           const linked = !!(staffLink && staffLink[assistantId]);
 
@@ -231,7 +247,7 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
                 {att === 'late' && <LateBadge />}
                 <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
                   {attButtons}
-                  <button onClick={() => { setOpenFor(p => ({ ...p, [assistantId]: true })); onAdd(dateStr, assistantId, trainerId, nextItemIdFor(assistantId, [])); }}
+                  <button onClick={() => { setOpenFor(p => ({ ...p, [assistantId]: true })); onAdd(dateStr, assistantId, trainerId, nextItemIdFor(assistantId, []), addExtra); }}
                     style={{ fontSize: '11px', fontWeight: 600, padding: '5px 12px', borderRadius: '6px', border: '1px solid #E2DCCC', background: '#FAF8F4', cursor: 'pointer', color: '#2B2823' }}>
                     判定を記録する
                   </button>
@@ -312,6 +328,17 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
                           途中のカウントなので、不合格でもこの日付が {item ? item.name : 'この項目'} に入ります
                         </div>
                       )}
+                      {allMode ? (
+                        <div>
+                          <CallRow label="全員で決めた判定" value={j.finalCall} strong
+                            onPick={v => onSet(dateStr, assistantId, j.id, { finalCall: v, mode: 'all' })} />
+                          {j.finalCall && (
+                            <div style={{ fontSize: '11px', color: '#8A8378', marginTop: '4px' }}>
+                              {writeMessage(item, info, j.finalCall, dateStr)}
+                            </div>
+                          )}
+                        </div>
+                      ) : (<>
                       <CallRow label={trainerName + 'の判定'} value={j.trainerCall}
                         onPick={v => onSet(dateStr, assistantId, j.id, { trainerCall: v })} />
                       <CallRow label="リーダーの判定" value={j.leaderCall} leader
@@ -334,13 +361,14 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
                           )}
                         </div>
                       )}
+                      </>)}
                     </>)}
                   </div>
                 );
               })}
 
               {entries.length > 0 && (
-                <button onClick={() => onAdd(dateStr, assistantId, trainerId, nextItemIdFor(assistantId, used))}
+                <button onClick={() => onAdd(dateStr, assistantId, trainerId, nextItemIdFor(assistantId, used), addExtra)}
                   style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 600, padding: '4px 11px', borderRadius: '6px', border: '1px dashed #E2DCCC', background: 'transparent', cursor: 'pointer', color: '#8A8378' }}>
                   <Plus size={11} /> {assistantName} に項目を追加
                 </button>

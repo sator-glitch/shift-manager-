@@ -1172,6 +1172,10 @@ export default function ShiftManager() {
         }));
         return { ...prev, [dateStr]: { ...day, dayParticipants: next, dayPairings: pairings, sessions } };
       }
+      if (day?.dayAllTrainers) {
+        const nd = { ...day, dayParticipants: next };
+        return { ...prev, [dateStr]: { ...nd, sessions: sessionsFor(nd, nd.dayPairings || {}) } };
+      }
       return { ...prev, [dateStr]: { ...day, dayParticipants: next } };
     });
   }
@@ -1182,7 +1186,46 @@ export default function ShiftManager() {
       const day = prev[dateStr];
       if (!day) return prev;
       const current = day?.dayLeader;
-      return { ...prev, [dateStr]: { ...day, dayLeader: current === trainerId ? null : trainerId } };
+      return { ...prev, [dateStr]: { ...day, dayLeader: current === trainerId ? null : trainerId, dayNoLeader: false } };
+    });
+  }
+
+  // Step 2「リーダーなし」。押さなくても先に進めるので、記録として残すだけ
+  function toggleDayNoLeader(dateStr) {
+    setPracticeDays(prev => {
+      const day = prev[dateStr];
+      if (!day) return prev;
+      return { ...prev, [dateStr]: { ...day, dayNoLeader: !day.dayNoLeader, dayLeader: null } };
+    });
+  }
+
+  // 各時間帯のアシスタントを、その日の割り振り方に合わせて作り直す。
+  // 「割り振りなし・トレーナー全員」の日は、参加アシスタント全員を全時間帯に入れる
+  function sessionsFor(day, pairings) {
+    return (day?.sessions || []).map(session => {
+      const sessionTrainers = session.assigned?.trainers || [];
+      let sessionAssistants = [];
+      if (day?.dayAllTrainers) {
+        sessionAssistants = [...(day?.dayParticipants || [])];
+      } else {
+        sessionTrainers.forEach(tid => {
+          if (tid === day?.dayLeader) return;
+          (pairings[tid] || []).forEach(aid => { if (!sessionAssistants.includes(aid)) sessionAssistants.push(aid); });
+        });
+      }
+      return { ...session, assigned: { trainers: sessionTrainers, assistants: sessionAssistants } };
+    });
+  }
+
+  // Step 4「割り振りなし・トレーナー全員」。オンの間は担当を割り振らず、
+  // 合否はトレーナー全員で話して1つ出す。割り振りのデータは消さずに残すので、
+  // オフに戻せば元の割り振りがそのまま使える
+  function setDayAllTrainers(dateStr, on) {
+    setPracticeDays(prev => {
+      const day = prev[dateStr];
+      if (!day) return prev;
+      const next = { ...day, dayAllTrainers: !!on };
+      return { ...prev, [dateStr]: { ...next, sessions: sessionsFor(next, next.dayPairings || {}) } };
     });
   }
 
@@ -1281,10 +1324,10 @@ export default function ShiftManager() {
     });
   }
 
-  function addJudgment(dateStr, assistantId, trainerId, curriculumId) {
+  function addJudgment(dateStr, assistantId, trainerId, curriculumId, extra) {
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     updateJudgments(dateStr, assistantId, list => [...list, {
-      id, trainerId, curriculumId: curriculumId || '', at: new Date().toISOString(),
+      id, trainerId, curriculumId: curriculumId || '', at: new Date().toISOString(), ...(extra || {}),
     }]);
   }
 
@@ -2539,7 +2582,7 @@ export default function ShiftManager() {
                         return (
                           <div>
                             <div style={{ fontSize: '11px', fontWeight: 700, color: isUnlocked ? '#4361EE' : '#8A8378', marginBottom: '8px' }}>
-                              {isUnlocked ? 'Step 2｜リーダートレーナーを選択（アシスタントを持たず全体監督）' : 'リーダートレーナー'}
+                              {isUnlocked ? 'Step 2｜リーダートレーナーを選択（アシスタントを持たず全体監督・任意）' : 'リーダートレーナー'}
                             </div>
                             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                               {dayTrainerIds.map(tid => {
@@ -2556,7 +2599,13 @@ export default function ShiftManager() {
                                   </span>
                                 ) : null;
                               })}
-                              {!isUnlocked && !day?.dayLeader && <span style={{ fontSize: '12px', color: '#B0A99A' }}>未設定</span>}
+                              {isUnlocked && (
+                                <button onClick={() => toggleDayNoLeader(ds)}
+                                  style={{ fontSize: '12px', padding: '5px 12px', borderRadius: '8px', border: day?.dayNoLeader ? '1px solid #2B2823' : '1px dashed #E2DCCC', background: day?.dayNoLeader ? '#2B2823' : '#FFFFFF', color: day?.dayNoLeader ? '#FAF8F4' : '#8A8378', cursor: 'pointer', fontWeight: day?.dayNoLeader ? 700 : 500 }}>
+                                  リーダーなし
+                                </button>
+                              )}
+                              {!isUnlocked && !day?.dayLeader && <span style={{ fontSize: '12px', color: '#B0A99A' }}>{day?.dayNoLeader ? 'リーダーなし' : '未設定'}</span>}
                             </div>
                           </div>
                         );
@@ -2621,7 +2670,26 @@ export default function ShiftManager() {
                       {/* Step 4: 担当の割り振り（手動＋自動） */}
                       <div>
                         <div style={{ fontSize: '11px', fontWeight: 700, color: '#4361EE', marginBottom: '8px' }}>Step 4｜担当の割り振り</div>
-                        {isUnlocked && (() => {
+                        {isUnlocked ? (
+                          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: '#2B2823', marginBottom: '10px', cursor: 'pointer', padding: '6px 10px', borderRadius: '8px', border: day?.dayAllTrainers ? '1px solid #4361EE' : '1px solid #E2DCCC', background: day?.dayAllTrainers ? '#EEF2FF' : '#FFFFFF' }}>
+                            <input type="checkbox" checked={!!day?.dayAllTrainers} onChange={e => setDayAllTrainers(ds, e.target.checked)} />
+                            割り振りなし・トレーナー全員（合否は全員で話して決める）
+                          </label>
+                        ) : day?.dayAllTrainers && (
+                          <div style={{ fontSize: '12px', fontWeight: 600, color: '#4361EE', marginBottom: '10px' }}>割り振りなし・トレーナー全員</div>
+                        )}
+                        {day?.dayAllTrainers && (() => {
+                          const _ts = new Set();
+                          (day?.sessions || []).forEach(s => (s.assigned?.trainers || []).forEach(id => _ts.add(id)));
+                          const _pt = day?.dayParticipants || [];
+                          return (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px', color: '#2B2823' }}>
+                              <div>トレーナー：{sortIdsByRank(Array.from(_ts), 'trainer').map(id => nameById(id, 'trainer')).join('、') || '未設定'}</div>
+                              <div>アシスタント：{sortIdsByRank(_pt, 'assistant').map(id => nameById(id, 'assistant')).join('、') || 'Step 3で参加アシスタントを選んでください'}</div>
+                            </div>
+                          );
+                        })()}
+                        {!day?.dayAllTrainers && isUnlocked && (() => {
                          const _ts = new Set();
                          (day?.sessions || []).forEach(s => (s.assigned?.trainers || []).forEach(id => _ts.add(id)));
                          const _at = Array.from(_ts).filter(id => id !== day?.dayLeader);
@@ -2670,7 +2738,7 @@ export default function ShiftManager() {
                            </div>
                          );
                         })()}
-                        {day?.dayPairings && Object.keys(day?.dayPairings).length > 0 && (
+                        {!day?.dayAllTrainers && day?.dayPairings && Object.keys(day?.dayPairings).length > 0 && (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                             {Object.entries(day?.dayPairings).map(([tid, aids]) => (
                               <div key={tid}>
@@ -2699,7 +2767,7 @@ export default function ShiftManager() {
                             )}
                           </div>
                         )}
-                        {(!day?.dayPairings || Object.keys(day?.dayPairings).length === 0) && !isUnlocked && (
+                        {!day?.dayAllTrainers && (!day?.dayPairings || Object.keys(day?.dayPairings).length === 0) && !isUnlocked && (
                           <div style={{ fontSize: '12px', color: '#B0A99A' }}>まだ割り振りが行われていません</div>
                         )}
                       </div>

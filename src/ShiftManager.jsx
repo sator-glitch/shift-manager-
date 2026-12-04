@@ -1146,7 +1146,7 @@ export default function ShiftManager() {
         });
         return { ...session, assigned: { trainers: sessionTrainers, assistants: sessionAssistants } };
       });
-      return { ...prev, [dateStr]: { ...d, dayPairings: pairings, dayLeader, sessions } };
+      return { ...prev, [dateStr]: { ...d, dayPairings: pairings, dayLeader, sessions, dayAllTrainers: false } };
     });
   }
 
@@ -2670,12 +2670,24 @@ export default function ShiftManager() {
                       {/* Step 4: 担当の割り振り（手動＋自動） */}
                       <div>
                         <div style={{ fontSize: '11px', fontWeight: 700, color: '#4361EE', marginBottom: '8px' }}>Step 4｜担当の割り振り</div>
-                        {isUnlocked ? (
-                          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: '#2B2823', marginBottom: '10px', cursor: 'pointer', padding: '6px 10px', borderRadius: '8px', border: day?.dayAllTrainers ? '1px solid #4361EE' : '1px solid #E2DCCC', background: day?.dayAllTrainers ? '#EEF2FF' : '#FFFFFF' }}>
-                            <input type="checkbox" checked={!!day?.dayAllTrainers} onChange={e => setDayAllTrainers(ds, e.target.checked)} />
-                            割り振りなし・トレーナー全員（合否は全員で話して決める）
-                          </label>
-                        ) : day?.dayAllTrainers && (
+                        {isUnlocked ? (() => {
+                          // 3つのやり方：手動割り振り／バランスよく自動割り振り／割り振りなし（トレーナー全員）
+                          const allOn = !!day?.dayAllTrainers;
+                          const modeBtn = (on) => ({ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', padding: '8px 14px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, border: on ? '1px solid #4361EE' : '1px solid #E2DCCC', background: on ? '#4361EE' : '#FFFFFF', color: on ? '#FFFFFF' : '#2B2823' });
+                          return (
+                            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
+                              <button onClick={() => { setDayAllTrainers(ds, false); }} style={modeBtn(!allOn)}>
+                                手動割り振り
+                              </button>
+                              <button onClick={() => { setManualPairingTrainerId(null); autoAssignAssistants(ds); }} style={modeBtn(false)}>
+                                <Shuffle size={13} /> バランスよく自動割り振り
+                              </button>
+                              <button onClick={() => { setManualPairingTrainerId(null); setDayAllTrainers(ds, !allOn); }} style={modeBtn(allOn)}>
+                                割り振りなし（トレーナー全員）
+                              </button>
+                            </div>
+                          );
+                        })() : day?.dayAllTrainers && (
                           <div style={{ fontSize: '12px', fontWeight: 600, color: '#4361EE', marginBottom: '10px' }}>割り振りなし・トレーナー全員</div>
                         )}
                         {day?.dayAllTrainers && (() => {
@@ -2684,6 +2696,7 @@ export default function ShiftManager() {
                           const _pt = day?.dayParticipants || [];
                           return (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px', color: '#2B2823' }}>
+                              <div style={{ fontSize: '11px', color: '#8A8378' }}>担当を決めず、トレーナー全員で見ます。合否は全員で話して決めます。</div>
                               <div>トレーナー：{sortIdsByRank(Array.from(_ts), 'trainer').map(id => nameById(id, 'trainer')).join('、') || '未設定'}</div>
                               <div>アシスタント：{sortIdsByRank(_pt, 'assistant').map(id => nameById(id, 'assistant')).join('、') || 'Step 3で参加アシスタントを選んでください'}</div>
                             </div>
@@ -2697,7 +2710,7 @@ export default function ShiftManager() {
                          if (_at.length === 0 || _pt.length === 0) return null;
                          return (
                            <div style={{ marginBottom: '12px' }}>
-                             <div style={{ fontSize: '11px', color: '#8A8378', marginBottom: '8px' }}>トレーナーを選択してから、担当アシスタントをタップして手動で割り振れます。未割り振りの残りは自動で均等配置できます。</div>
+                             <div style={{ fontSize: '11px', color: '#8A8378', marginBottom: '8px' }}>トレーナーを選択してから、担当アシスタントをタップして手動で割り振れます。未割り振りの残りは「バランスよく自動割り振り」で均等に配置できます。</div>
                              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
                                {_at.map(tid => {
                                  const isSel = manualPairingTrainerId === tid;
@@ -2731,10 +2744,6 @@ export default function ShiftManager() {
                                  </div>
                                </div>
                              )}
-                             <button onClick={() => autoAssignAssistants(ds)}
-                               style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', padding: '8px 14px', borderRadius: '8px', border: 'none', background: '#4361EE', color: '#FFFFFF', cursor: 'pointer', fontWeight: 600 }}>
-                               <Shuffle size={13} /> 残りを自動でバランスよく割り振る
-                             </button>
                            </div>
                          );
                         })()}

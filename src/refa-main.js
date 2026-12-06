@@ -78,7 +78,7 @@ function viewMine(){
   const cards=list.map(p=>{const L=left(st,p.id),I=getI(st,p.id),So=getS(st,p.id),un=!isSet(st,p.id),cls=un?'':L<=0?'zero':L<=LOW?'low':'';
     const set=S.setMode?`<div class="setrow"><label for="i-${esc(p.id)}">今ある数</label><input id="i-${esc(p.id)}" class="n" inputmode="numeric" data-init="${esc(p.id)}" value="${un?'':L}" placeholder="入力" ${ro?'disabled':''}></div>`
       :`<div class="acts"><button class="btn pri" data-act="sell" data-id="${esc(p.id)}" ${ro||L<=0?'disabled':''}>売れた −1</button><button class="btn" data-act="back" data-id="${esc(p.id)}" ${ro||So<=0?'disabled':''} aria-label="販売を1つ戻す">戻す +1</button></div>`;
-    return`<div class="card ${cls}"><div><div class="pname">${esc(p.name)}</div>${p.price?`<div class="pmeta">税抜 <span class="n">¥${esc(Number(p.price).toLocaleString('ja-JP'))}</span></div>`:''}</div><div class="left"><b class="n">${un?'':L}</b><small>${un?'':L<=0?'在庫なし':'残り'}</small></div>${set}</div>`}).join('');
+    return`<div class="card ${cls}"><div><div class="pname">${esc(p.name)}</div></div><div class="left"><b class="n">${un?'':L}</b><small>${un?'':L<=0?'在庫なし':'残り'}</small></div>${set}</div>`}).join('');
   return`<div class="bar"><select id="storesel" aria-label="店舗">${stores().map(s=>`<option value="${esc(s.id)}"${s.id===st?' selected':''}>${esc(s.name)}</option>`).join('')}</select>
     <select id="psel" class="grow" aria-label="商品をえらぶ"><option value="">すべての商品</option>${P.map(p=>`<option value="${esc(p.id)}"${p.id===S.pid?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
     <button class="btn ${S.setMode?'pri':''}" data-act="setmode">${S.setMode?'設定を終える':'在庫を設定'}</button></div>
@@ -87,7 +87,7 @@ function viewMine(){
   <div class="sum"><div><b class="n">${tl}</b><span>${esc(storeName(st))}の残り合計</span></div><div><b class="n">${P.filter(p=>left(st,p.id)>0).length}</b><span>在庫ありの商品</span></div><div><b class="n">${P.filter(p=>isSet(st,p.id)&&left(st,p.id)<=0).length}</b><span>在庫なしの商品</span></div></div>
   ${P.length?(list.length?`<div class="list">${cards}</div>`:`<p class="empty">${S.pid?'この商品はまだ在庫が入力されていません。':'まだ在庫が入力されていません。'}<br>「在庫を設定」から今ある数を入力してください。</p>`):'<p class="empty">商品がまだ登録されていません。下から追加してください。</p>'}
   ${ro?'':`<section class="set" style="margin-top:24px;border-top:1px solid var(--line);padding-top:20px"><h2>商品を追加</h2><p class="note">この期間に扱う商品を登録します。全店の商品リストに入り、数を入れると全店一覧にもすぐ出ます。</p>
-   <form id="addpf" class="row" style="margin-top:12px"><input class="nm" data-np="name" id="npn" value="${esc(S.np.name)}" placeholder="商品名（例：ReFa CARAT RAY）" aria-label="商品名"><input class="pr n" data-np="price" id="npp" inputmode="numeric" value="${esc(S.np.price)}" placeholder="価格" aria-label="価格"><input class="pr n" data-np="qty" id="npq" inputmode="numeric" value="${esc(S.np.qty||'')}" placeholder="${esc(storeName(st))}の数" aria-label="この店の数"><button class="btn pri" type="submit">追加</button></form></section>`}`;
+   <form id="addpf" class="row" style="margin-top:12px"><input class="nm" data-np="name" id="npn" value="${esc(S.np.name)}" placeholder="商品名（例：ReFa CARAT RAY）" aria-label="商品名"><input class="pr n" data-np="qty" id="npq" inputmode="numeric" value="${esc(S.np.qty||'')}" placeholder="${esc(storeName(st))}の数" aria-label="この店の数"><button class="btn pri" type="submit">追加</button></form></section>`}`;
 }
 function viewAll(){
   const P=prods(),T=stores();
@@ -163,8 +163,8 @@ function viewSet(){
    <div class="row"><input type="date" data-d="start" value="${esc(d.start)}" aria-label="開始日"><span>〜</span><input type="date" data-d="end" value="${esc(d.end)}" aria-label="終了日"></div></div>
    <div class="row"><button class="btn pri" data-act="savesale">セール情報を保存</button>${s.id!==act?'<button class="btn" data-act="activate">この期間を開催中にする</button>':''}</div>`:'<p class="note">セールがありません。</p>'}
   </section>
-  <section class="set"><h2>商品（${esc(s?.name||'')}）</h2><p class="note">このセールで扱う商品と価格です。削除しても販売記録は消えませんが、一覧からは見えなくなります。</p>
-   <div class="rows">${d.products.map((p,i)=>`<div class="row"><input class="nm" data-p="${i}" data-f="name" value="${esc(p.name)}" placeholder="商品名" aria-label="商品名"><input class="pr n" inputmode="numeric" data-p="${i}" data-f="price" value="${esc(p.price??'')}" placeholder="価格" aria-label="セール価格"><button class="btn ghost" data-act="delp" data-id="${i}" aria-label="削除">削除</button></div>`).join('')}</div>
+  <section class="set"><h2>商品（${esc(s?.name||'')}）</h2><p class="note">このセールで扱う商品です。削除しても販売記録は消えませんが、一覧からは見えなくなります。</p>
+   <div class="rows">${d.products.map((p,i)=>`<div class="row"><input class="nm" data-p="${i}" data-f="name" value="${esc(p.name)}" placeholder="商品名" aria-label="商品名"><button class="btn ghost" data-act="delp" data-id="${i}" aria-label="削除">削除</button></div>`).join('')}</div>
    <div class="row"><button class="btn" data-act="addp">＋ 商品を追加</button><button class="btn pri" data-act="saveprod">商品を保存</button></div></section>
   <section class="set"><h2>店舗名</h2><div class="rows">${d.stores.map((t,i)=>`<div class="row"><input class="nm" data-s="${i}" value="${esc(t.name)}" aria-label="店舗名"></div>`).join('')}</div>
    <div class="row"><button class="btn" data-act="adds">＋ 店舗を追加</button><button class="btn pri" data-act="savestores">店舗名を保存</button></div></section>

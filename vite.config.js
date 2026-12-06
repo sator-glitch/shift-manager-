@@ -12,6 +12,7 @@ export default defineConfig({
         backfill: resolve(__dirname, 'backfill.html'),
         shampoo: resolve(__dirname, 'shampoo.html'),
         model: resolve(__dirname, 'model.html'),
+        refa: resolve(__dirname, 'refa.html'),
       },
     },
   },

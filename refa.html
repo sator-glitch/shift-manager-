@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Refa全店在庫</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 店頭やバックヤードで片手で使う、静かで確実な道具
+   IDEA: 化粧品カウンターの棚札。白い棚に黒い数字、残りわずかはローズで知らせる
+   PICTURE: 自店舗は商品ごとの大きな残数と「売れた」ボタン、全店は商品×店舗の数字の表
+   COLOUR and TYPE: 白地と墨 #16181d、シルバー #eceef2、アクセントのローズ #c8264f。Zen Kaku Gothic New、数字は Outfit
+   LAYOUT: 上に見出し・セール・タブ、下に一列のリスト。700px以上は2列、全店表は横スクロール */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121317);--ink:light-dark(#16181d,#eef0f4);--mut:light-dark(#6b7080,#9aa0ae);--line:light-dark(#e3e5ea,#2a2d35);--silver:light-dark(#f1f2f5,#1c1e24);--acc:light-dark(#c8264f,#ff5d84);--accbg:light-dark(#fbe8ed,#3a1820);--warn:light-dark(#a35b00,#ffb454);--warnbg:light-dark(#fff3df,#33260f);--ok:light-dark(#16181d,#eef0f4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.n{font-family:Outfit,"Zen Kaku Gothic New",sans-serif;font-variant-numeric:tabular-nums}
+header{padding:18px max(4vw,16px) 0;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+h1{margin:0;font-size:clamp(24px,5vw,34px);line-height:1.05;font-weight:700;letter-spacing:.02em}
+.sale{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--mut);font-size:14px}
+.sale select{max-width:240px}
+nav.tabs{display:flex;gap:4px;margin-top:14px;overflow-x:auto}
+nav.tabs button{border:0;background:none;font:inherit;font-weight:700;color:var(--mut);padding:10px 14px 12px;border-bottom:3px solid transparent;min-height:44px;cursor:pointer;flex:none}
+nav.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+main{padding:18px max(4vw,16px) 120px;max-width:1240px;margin:0 auto}
+select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:2px}
+.btn{font:inherit;font-weight:700;border-radius:12px;border:1px solid var(--line);background:var(--silver);color:var(--ink);min-height:44px;padding:8px 16px;cursor:pointer;white-space:nowrap}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.ghost{background:none}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.bar .grow{flex:1 1 200px}
+.sum{display:flex;gap:28px;flex-wrap:wrap;margin:4px 0 18px}
+.sum div{display:flex;flex-direction:column}.sum b{font-size:clamp(30px,7vw,44px);line-height:1}.sum span{font-size:13px;color:var(--mut)}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:16px;padding:14px 14px 14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;background:var(--bg)}
+.card.zero{background:var(--accbg);border-color:transparent}.card.low{background:var(--warnbg);border-color:transparent}
+.pname{font-weight:700;line-height:1.3}.pmeta{font-size:13px;color:var(--mut)}
+.left{text-align:right;line-height:1}.left b{font-size:40px;font-weight:700}.left small{display:block;font-size:12px;color:var(--mut);margin-top:4px}
+.card.zero .left b{color:var(--acc)}.card.low .left b{color:var(--warn)}
+.acts{grid-column:1/-1;display:flex;gap:8px;margin-top:6px}
+.acts .pri{flex:1}
+.setrow{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:14px;color:var(--mut)}
+.setrow input{width:96px;text-align:right}
+.stores{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.stores .btn{min-height:64px;font-size:17px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+thead th{font-size:13px;color:var(--mut);font-weight:700;text-align:right;background:var(--silver)}
+thead th:first-child,tbody th{text-align:left}
+tbody th{font-weight:500;position:sticky;left:0;background:var(--bg);max-width:42vw;white-space:normal;line-height:1.3;min-width:120px;z-index:1}
+td{text-align:right}td.z{color:var(--acc);font-weight:700}td.l{color:var(--warn);font-weight:700}td.u{color:var(--mut)}td.me{background:color-mix(in srgb,var(--acc) 7%,transparent)}
+tr.tot th,tr.tot td{font-weight:700;border-top:2px solid var(--ink);background:var(--silver)}
+thead th.me{color:var(--acc)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;background:none;font:inherit;padding:8px 14px;min-height:44px;cursor:pointer;color:var(--mut);font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.note{font-size:13px;color:var(--mut)}
+.msg{padding:14px 16px;border-radius:12px;background:var(--silver);margin-bottom:16px}
+.msg.err{background:var(--accbg)}
+section.set{border-top:1px solid var(--line);padding:20px 0}
+section.set:first-child{border-top:0;padding-top:0}
+h2{font-size:20px;margin:0 0 4px}
+.rows{display:grid;gap:8px;margin:12px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row input.nm{flex:1 1 200px}.row input.pr{width:120px;text-align:right}
+.past{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 25%,transparent)}
+.pl{display:grid;gap:10px}.pi{border:1px solid var(--line);border-radius:16px;padding:14px 16px}.pi.zero{background:var(--accbg);border-color:transparent}
+.ph{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.ph b.n{font-size:30px;line-height:1}.ph small{color:var(--mut);font-size:12px;margin-left:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chip{display:inline-flex;align-items:center;gap:2px;border-radius:99px;background:var(--silver);padding:4px 12px;font-size:14px;font-weight:700;white-space:nowrap}.chip b{margin-left:6px;font-size:16px}.chip.l b{color:var(--warn)}.chip.me{outline:2px solid var(--acc)}
+.none{margin-top:8px;font-size:13px;color:var(--mut)}
+.badge{font-size:12px;font-weight:700;color:var(--acc);border:1px solid var(--acc);border-radius:99px;padding:1px 8px;margin-left:6px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 10px 10px 18px;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 24px);transition:.2s;z-index:20;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{background:none;border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);color:var(--bg);font:inherit;font-weight:700;border-radius:10px;min-height:40px;padding:4px 12px;cursor:pointer}
+.empty{padding:40px 0;text-align:center;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:600px){.left b{font-size:34px}th,td{padding:8px 9px}}
+</style></head><body>
+<header>
+  <div class="top"><h1>Refa 全店在庫</h1><div class="sale" id="sale">読み込み中…</div></div>
+  <nav class="tabs" role="tablist">
+    <button data-tab="mine" role="tab">自店舗</button>
+    <button data-tab="all" role="tab">全店一覧</button>
+    <button data-tab="set" role="tab" id="tabset">設定</button>
+  </nav>
+</header>
+<main id="main"><p class="empty">データを読み込んでいます…</p></main>
+<div id="toast" role="status"><span id="tmsg"></span><button id="tundo" type="button">取り消す</button></div>
+<script type="module" src="/src/refa-main.js"></script>
+</body></html>

@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getDatabase, ref, onValue, update, set, increment } from 'firebase/database';
+import { getDatabase, ref, onValue, update, set, get, increment, runTransaction } from 'firebase/database';
 const firebaseConfig={apiKey:'AIzaSyD7tKI0K7tiNiB5kUMJS2lr3k0bRfjUXvE',authDomain:'aaaa-716d7.firebaseapp.com',databaseURL:'https://aaaa-716d7-default-rtdb.asia-southeast1.firebasedatabase.app',projectId:'aaaa-716d7',storageBucket:'aaaa-716d7.firebasestorage.app'};
 const fapp=getApps().length?getApp():initializeApp(firebaseConfig);
 const fdb=getDatabase(fapp);
@@ -86,8 +86,8 @@ function viewMine(){
   ${S.setMode?'<div class="msg">お店に今ある数を入力してください。入力した数がそのまま「残り」になります。</div>':''}
   <div class="sum"><div><b class="n">${tl}</b><span>${esc(storeName(st))}の残り合計</span></div><div><b class="n">${P.filter(p=>left(st,p.id)>0).length}</b><span>在庫ありの商品</span></div><div><b class="n">${P.filter(p=>isSet(st,p.id)&&left(st,p.id)<=0).length}</b><span>在庫なしの商品</span></div></div>
   ${P.length?(list.length?`<div class="list">${cards}</div>`:`<p class="empty">${S.pid?'この商品はまだ在庫が入力されていません。':'まだ在庫が入力されていません。'}<br>「在庫を設定」から今ある数を入力してください。</p>`):'<p class="empty">商品がまだ登録されていません。下から追加してください。</p>'}
-  ${ro?'':`<section class="set" style="margin-top:24px;border-top:1px solid var(--line);padding-top:20px"><h2>商品を追加</h2><p class="note">この期間に扱う商品を登録します。全店に表示されます。</p>
-   <form id="addpf" class="row" style="margin-top:12px"><input class="nm" data-np="name" id="npn" value="${esc(S.np.name)}" placeholder="商品名（例：ReFa CARAT RAY）" aria-label="商品名"><input class="pr n" data-np="price" id="npp" inputmode="numeric" value="${esc(S.np.price)}" placeholder="価格" aria-label="セール価格"><button class="btn pri" type="submit">追加</button></form></section>`}`;
+  ${ro?'':`<section class="set" style="margin-top:24px;border-top:1px solid var(--line);padding-top:20px"><h2>商品を追加</h2><p class="note">この期間に扱う商品を登録します。全店の商品リストに入り、数を入れると全店一覧にもすぐ出ます。</p>
+   <form id="addpf" class="row" style="margin-top:12px"><input class="nm" data-np="name" id="npn" value="${esc(S.np.name)}" placeholder="商品名（例：ReFa CARAT RAY）" aria-label="商品名"><input class="pr n" data-np="price" id="npp" inputmode="numeric" value="${esc(S.np.price)}" placeholder="価格" aria-label="価格"><input class="pr n" data-np="qty" id="npq" inputmode="numeric" value="${esc(S.np.qty||'')}" placeholder="${esc(storeName(st))}の数" aria-label="この店の数"><button class="btn pri" type="submit">追加</button></form></section>`}`;
 }
 function viewAll(){
   const P=prods(),T=stores();
@@ -125,9 +125,36 @@ document.addEventListener('submit',async e=>{const f=e.target;e.preventDefault()
   else if(f.id==='addpf'){addProduct()}
 });
 async function addProduct(){const s=sale();const name=String(S.np.name||'').trim();if(!s||!name){toast('商品名を入れてください');return}
-  const cur=prods();if(cur.some(p=>String(p.name).trim()===name)){toast('同じ名前の商品がすでにあります');return}
-  const price=parseInt(String(S.np.price||'').replace(/[^\d]/g,''),10);
-  if(await save('sales/'+s.id,{products:[...cur.map(p=>({...p})),{id:rid('p'),name,price:isNaN(price)?null:price}]},'update')){toast(name+' を追加しました');S.np={name:'',price:''};render()}}
+  const num=v=>{const n=parseInt(String(v||'').replace(/[^\d]/g,''),10);return isNaN(n)?null:n};
+  const price=num(S.np.price),qty=num(S.np.qty),pid=rid('p');let dup=false;
+  try{
+    await runTransaction(R('sales/'+s.id+'/products'),cur=>{const list=arr(cur);if(list.some(p=>String(p.name).trim()===name)){dup=true;return}const item={id:pid,name};if(price!=null)item.price=price;return[...list,item]});
+    if(dup){toast('同じ名前の商品がすでにあります');return}
+    if(qty!=null&&S.store)await update(R('stock/'+s.id+'/'+S.store),{['initial/'+pid]:qty,at:new Date().toISOString()});
+    toast(name+' を追加しました');S.np={name:'',price:'',qty:''};render();
+  }catch(e){toast('追加できませんでした')}}
+/* ---------- backup ---------- */
+const BK='refa_backups',KEEP=30;
+const stamp=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes())};
+async function backup(label){
+  const snap=await get(R(''));if(!snap.exists())return null;
+  const id=stamp()+(label?'_'+label:'');
+  await set(ref(fdb,BK+'/items/'+id),{at:new Date().toISOString(),label:label||'',data:snap.val()});
+  const mr=await get(ref(fdb,BK+'/meta'));const meta=mr.val()||{};let keys=arr(meta.keys).filter(k=>k!==id);keys.push(id);keys.sort();
+  const drop=keys.length>KEEP?keys.slice(0,keys.length-KEEP):[];keys=keys.slice(-KEEP);
+  const upd={['meta/keys']:keys};if(!label)upd['meta/lastDay']=today();for(const k of drop)upd['items/'+k]=null;
+  await update(ref(fdb,BK),upd);S.bkeys=keys;return id}
+async function autoBackup(){try{const mr=await get(ref(fdb,BK+'/meta'));const meta=mr.val()||{};S.bkeys=arr(meta.keys);if(meta.lastDay!==today())await backup('')}catch(e){}}
+async function restore(id){
+  try{const sn=await get(ref(fdb,BK+'/items/'+id));const v=sn.val();if(!v?.data){toast('バックアップが見つかりません');return}
+    await backup('戻す前');await set(R(''),v.data);toast(fmtBk(id)+' の状態に戻しました');S.confirm='';S.draft=null;S.forceSet=true;render()}
+  catch(e){toast('戻せませんでした')}}
+async function downloadBk(id){try{const sn=await get(id?ref(fdb,BK+'/items/'+id+'/data'):R(''));const blob=new Blob([JSON.stringify(sn.val(),null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='refa-stock-'+(id||stamp())+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}catch(e){toast('ダウンロードできませんでした')}}
+function fmtBk(id){const m=/^(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(?:_(.*))?$/.exec(id);return m?`${+m[2]}/${+m[3]} ${m[4]}:${m[5]}${m[6]?'（'+m[6]+'）':''}`:id}
+function viewBackup(){const ks=arr(S.bkeys).slice().reverse();
+  return`<section class="set"><h2>バックアップ</h2><p class="note">毎日、その日最初にアプリが開かれたときに自動で保存します（30回分）。期間の切り替えや復元の前にも保存します。</p>
+  <div class="row" style="margin:12px 0"><button class="btn" data-act="bknow">今すぐバックアップ</button><button class="btn ghost" data-act="bkdl" data-id="">今のデータをダウンロード</button></div>
+  ${ks.length?ks.map(k=>`<div class="past"><span class="n">${esc(fmtBk(k))}</span><span class="row">${S.confirm===k?`<button class="btn pri" data-act="bkrestore" data-id="${esc(k)}">本当に戻す</button><button class="btn ghost" data-act="bkcancel">やめる</button>`:`<button class="btn ghost" data-act="bkask" data-id="${esc(k)}">この時点に戻す</button><button class="btn ghost" data-act="bkdl" data-id="${esc(k)}">保存</button>`}</span></div>`).join(''):'<p class="note">まだバックアップはありません。</p>'}</section>`}
 function viewSet(){
   const d=draft(),s=sale(),act=S.cfg?.active;
   if(!S.cfg)return`<section class="set"><h2>はじめに</h2><p class="note">9店舗（仮の店舗名）とセールを1つ作成します。名前はあとで変更できます。</p><button class="btn pri" data-act="initcfg">初期設定を作成</button></section>`;
@@ -149,6 +176,7 @@ function viewSet(){
   <section class="set"><h2>設定のパスワード</h2><p class="note">変更すると全員に反映されます。</p>
    <form id="pwf" class="row" style="margin-top:12px"><input id="pw1" type="password" autocomplete="new-password" placeholder="新しいパスワード" aria-label="新しいパスワード"><input id="pw2" type="password" autocomplete="new-password" placeholder="もう一度" aria-label="確認"><button class="btn pri" type="submit">変更</button></form>
    <div class="row" style="margin-top:16px"><button class="btn ghost" data-act="lock">設定を閉じる（ロック）</button></div></section>
+  ${viewBackup()}
   <section class="set"><h2>すべての期間</h2>${S.sales.map(x=>`<div class="past"><span>${esc(x.name||'無題')}${x.id===act?'<span class="badge">開催中</span>':''}<br><span class="note">${esc(fmtDate(x.start))}〜${esc(fmtDate(x.end))}</span></span><button class="btn ghost" data-act="viewsale" data-id="${esc(x.id)}">表示</button></div>`).join('')}</section>`;
 }
 function render(){
@@ -184,6 +212,11 @@ document.addEventListener('input',e=>{const t=e.target;
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset?.init!=null)e.target.blur()});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,id=b.dataset.id;
   if(a==='seed'){importSeed(b)}
+  else if(a==='bknow'){b.disabled=true;try{await backup('手動');toast('バックアップしました');S.forceSet=true;render()}catch(e){toast('バックアップできませんでした')}b.disabled=false}
+  else if(a==='bkdl'){downloadBk(id)}
+  else if(a==='bkask'){S.confirm=id;S.forceSet=true;render()}
+  else if(a==='bkcancel'){S.confirm='';S.forceSet=true;render()}
+  else if(a==='bkrestore'){b.disabled=true;await restore(id)}
   else if(a==='lock'){S.unlocked=false;try{sessionStorage.removeItem('refa.unlock')}catch(x){}render()}
   else if(a==='pick'){S.store=id;LS.set('refa.store',id);render()}
   else if(a==='setmode'){S.setMode=!S.setMode;render()}
@@ -202,6 +235,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   else if(a==='newsale'){const d=draft();if(!d.nn.trim()){toast('新しいセール名を入れてください');return}
     const nid=rid('sale-');const products=d.copy?prods().map(p=>({id:p.id,name:p.name,price:p.price??null})):[];
     b.disabled=true;
+    try{await backup('期間切替前')}catch(e){}
     if(await save('sales/'+nid,{name:d.nn.trim(),start:d.ns,end:d.ne,products,createdAt:new Date().toISOString()})&&await save('config/main',{active:nid},'update')){toast('新しいセールを開始しました');S.view='';S.draft=null;S.forceSet=true;render()}
     b.disabled=false}
   else if(a==='initcfg'){const sid=rid('sale-');b.disabled=true;
@@ -223,7 +257,7 @@ async function importSeed(btn){
   const t=setTimeout(()=>{if(!S.ready){S.stale=true;render()}},10000);
   S.db=true;
   let gotCfg=false,gotSales=false;
-  const done=()=>{if(gotCfg&&gotSales&&!S.ready){S.ready=true;S.stale=false;clearTimeout(t)}};
+  const done=()=>{if(gotCfg&&gotSales&&!S.ready){S.ready=true;S.stale=false;clearTimeout(t);autoBackup()}};
   onValue(R('config'),snap=>{const v=snap.val();S.cfg=v?{...v,stores:arr(v.stores)}:null;gotCfg=true;done();S.stale=false;subStock();render()},()=>{S.err='設定を読み込めませんでした。';S.ready=true;clearTimeout(t);render()});
   onValue(R('sales'),snap=>{const v=snap.val()||{};S.sales=Object.keys(v).map(id=>({id,...v[id],products:arr(v[id].products)})).sort((a,b)=>String(b.start||b.createdAt||'').localeCompare(String(a.start||a.createdAt||'')));if(!S.view){const h=location.hash.slice(1);if(h&&S.sales.some(x=>x.id===h))S.view=h}gotSales=true;done();subStock();render()},()=>{S.err='期間を読み込めませんでした。';S.ready=true;clearTimeout(t);render()});
 })();

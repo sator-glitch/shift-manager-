@@ -144,6 +144,7 @@ export default function CurriculumApp({ embedded = false, embeddedCanEdit = true
   const [newMasterPw, setNewMasterPw]   = useState('');
   const [newSchedulePw, setNewSchedulePw] = useState('');
   const [newAdminPw, setNewAdminPw]     = useState('');
+  const [pwSaveMsg, setPwSaveMsg]       = useState('');
   const [newStaffName, setNewStaffName]   = useState('');
   const [newStaffDate, setNewStaffDate]   = useState('');
   const [newStaffCohort, setNewStaffCohort] = useState('');
@@ -320,11 +321,36 @@ export default function CurriculumApp({ embedded = false, embeddedCanEdit = true
   }
 
   // ── PW更新
+  // 保存してから読み直し、サーバーに入ったことを確かめたものだけ画面に反映する。
+  // （以前は先に画面だけ切り替えていたため、保存に失敗しても設定できたように見えていた）
   async function savePw() {
-    if (newMasterPw.trim())   { setMasterPw(newMasterPw.trim());   await window.storage.set(MASTER_PW_KEY,   newMasterPw.trim()); }
-    if (newSchedulePw.trim()) { setSchedulePw(newSchedulePw.trim()); await window.storage.set(SCHEDULE_PW_KEY, newSchedulePw.trim()); }
-    if (newAdminPw.trim())    { setAdminPw(newAdminPw.trim());    await window.storage.set(ADMIN_PW_KEY,    newAdminPw.trim()); }
-    setShowPwForm(false); setNewMasterPw(''); setNewSchedulePw(''); setNewAdminPw('');
+    const jobs = [
+      ['総管理者PW',           MASTER_PW_KEY,   newMasterPw.trim(),   setMasterPw,   setNewMasterPw],
+      ['カリキュラム管理者PW', SCHEDULE_PW_KEY, newSchedulePw.trim(), setSchedulePw, setNewSchedulePw],
+      ['管理者PW',             ADMIN_PW_KEY,    newAdminPw.trim(),    setAdminPw,    setNewAdminPw],
+    ].filter(j => j[2]);
+    if (jobs.length === 0) { setPwSaveMsg('変更するパスワードを入力してください'); return; }
+    setPwSaveMsg('保存中…');
+    const ok = [], ng = [];
+    for (const [label, key, value, setCur, setInput] of jobs) {
+      try {
+        await window.storage.set(key, value);
+        const r = await window.storage.get(key);
+        if (r.value !== value) throw new Error('mismatch');
+        setCur(value); setInput(''); ok.push(label);
+      } catch (e) {
+        console.error(label + 'の保存に失敗しました', e);
+        ng.push(label);
+      }
+    }
+    if (ng.length === 0) {
+      setPwSaveMsg('');
+      setShowPwForm(false);
+      alert(ok.join('・') + 'を保存しました。');
+    } else {
+      setPwSaveMsg((ok.length ? ok.join('・') + 'は保存しました。' : '') +
+        ng.join('・') + 'は保存できませんでした。通信を確認してもう一度押してください。');
+    }
   }
 
   // ── コホート一覧
@@ -684,8 +710,11 @@ export default function CurriculumApp({ embedded = false, embeddedCanEdit = true
               </div>
             ))}
             <button onClick={savePw} style={{ padding:'8px 16px', borderRadius:'8px', border:'none', background:'#2B2823', color:'#FAF8F4', fontSize:'12px', fontWeight:700, cursor:'pointer' }}>保存</button>
-            <button onClick={() => setShowPwForm(false)} style={{ padding:'8px 14px', borderRadius:'8px', border:'1px solid #E2DCCC', background:'#FFFFFF', color:'#8A8378', fontSize:'12px', cursor:'pointer' }}>キャンセル</button>
+            <button onClick={() => { setShowPwForm(false); setPwSaveMsg(''); }} style={{ padding:'8px 14px', borderRadius:'8px', border:'1px solid #E2DCCC', background:'#FFFFFF', color:'#8A8378', fontSize:'12px', cursor:'pointer' }}>キャンセル</button>
           </div>
+          {pwSaveMsg && (
+            <div style={{ maxWidth:'900px', margin:'8px auto 0', fontSize:'12px', fontWeight:600, color: pwSaveMsg === '保存中…' ? '#8A8378' : '#B4452F' }}>{pwSaveMsg}</div>
+          )}
         </div>
       )}
 

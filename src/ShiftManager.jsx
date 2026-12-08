@@ -6,6 +6,7 @@ import JudgmentPanel, { countInfoOf, splitCountName, asEntryList } from './Judgm
 import JudgmentStats from './JudgmentStats.jsx';
 import AttendanceStats from './AttendanceStats.jsx';
 import JudgmentBoundary from './JudgmentBoundary.jsx';
+import TrainerPinDialog from './TrainerPinDialog.jsx';
 
 const WORKSPACE_LIST_KEY = 'shift_manager_workspaces_v1';
 const workspaceDataKey = (id) => `shift_manager_workspace_${id}`;
@@ -1310,6 +1311,47 @@ export default function ShiftManager() {
     }
   }
 
+  // ── Step 5 を入れる人（トレーナー本人）────────────────────────────
+  // 判定・出欠を入れる前に、トレーナーが名前と4桁の番号で名乗る。名乗りは3時間有効。
+  // 名乗った人を判定に記録し、変更のたびに履歴（judgment_log_v1_…）を1件ずつ別キーで残す。
+  // 1件ずつ別キーなので、同時に入力しても履歴同士が上書きし合うことはない。
+  const JUDGE_TTL = 3 * 60 * 60 * 1000;
+  const judgeActorRef = React.useRef(null);
+  const [judgeActor, setJudgeActorState] = useState(null);
+  const [pendingJudge, setPendingJudge] = useState(null);
+  function setJudgeActor(a) { judgeActorRef.current = a; setJudgeActorState(a); }
+  useEffect(() => { setJudgeActor(null); setPendingJudge(null); }, [activeWorkspaceId]);
+  function asJudge(fn) {
+    return (...args) => {
+      const a = judgeActorRef.current;
+      if (a && Date.now() - a.since < JUDGE_TTL) { fn(...args); return; }
+      setPendingJudge({ run: () => fn(...args) });
+    };
+  }
+  function setTrainerJudgePin(trainerId, hash) {
+    setTrainers(prev => prev.map(t => {
+      if (t.id !== trainerId) return t;
+      const n = { ...t };
+      if (hash) n.judgePin = hash; else delete n.judgePin;
+      return n;
+    }));
+  }
+  function logJudge(action, dateStr, assistantId, detail) {
+    const a = judgeActorRef.current;
+    const now = new Date();
+    const key = 'judgment_log_v1_' + dateStr.replace(/-/g, '') + '_' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6);
+    const rec = {
+      at: now.toISOString(), workspaceId: activeWorkspaceId, date: dateStr,
+      assistantId, assistantName: nameById(assistantId, 'assistant') || null,
+      by: a ? a.id : null, byName: a ? a.name : null, action, ...(detail || {}),
+    };
+    window.storage.set(key, JSON.stringify(rec)).catch(e => console.error('履歴の保存に失敗しました', e));
+  }
+  const pickJudge = e => e ? {
+    curriculumId: e.curriculumId || null, trainerCall: e.trainerCall || null, leaderCall: e.leaderCall || null,
+    finalCall: e.finalCall || null, status: e.status || null,
+  } : null;
+
   // Step 5：判定の記録。1日に2項目合格することがあるため、1人につき複数件持てる。
   // practiceDays に入れるので既存の保存処理でそのまま永続化される
   function updateJudgments(dateStr, assistantId, fn) {
@@ -1326,9 +1368,13 @@ export default function ShiftManager() {
 
   function addJudgment(dateStr, assistantId, trainerId, curriculumId, extra) {
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    updateJudgments(dateStr, assistantId, list => [...list, {
+    const a = judgeActorRef.current;
+    const entry = {
       id, trainerId, curriculumId: curriculumId || '', at: new Date().toISOString(), ...(extra || {}),
-    }]);
+      by: a ? a.id : null, byName: a ? a.name : null,
+    };
+    updateJudgments(dateStr, assistantId, list => [...list, entry]);
+    logJudge('add', dateStr, assistantId, { entryId: id, after: pickJudge(entry) });
   }
 
   function removeJudgment(dateStr, assistantId, entryId) {
@@ -1336,6 +1382,7 @@ export default function ShiftManager() {
     const target = list.find(e => e.id === entryId);
     updateJudgments(dateStr, assistantId, l => l.filter(e => e.id !== entryId));
     if (target) applyJudgmentToCurriculum(dateStr, assistantId, { ...target, removed: true });
+    logJudge('remove', dateStr, assistantId, { entryId, before: pickJudge(target) });
   }
 
   // 出欠（当日欠席・遅刻）。印のない人はこれまでどおり出席扱い。
@@ -1348,13 +1395,15 @@ export default function ShiftManager() {
       else delete attendance[assistantId];
       return { ...prev, [dateStr]: { ...d, attendance } };
     });
+    logJudge('attendance', dateStr, assistantId, { attendance: value || null });
   }
 
   function setJudgment(dateStr, assistantId, entryId, patch) {
     const list = asEntryList(((practiceDays[dateStr] || {}).judgments || {})[assistantId]);
     const before = list.find(e => e.id === entryId);
     if (!before) return;
-    const next = { ...before, ...patch, at: new Date().toISOString() };
+    const a = judgeActorRef.current;
+    const next = { ...before, ...patch, at: new Date().toISOString(), by: a ? a.id : null, byName: a ? a.name : null };
     if (!('finalCall' in patch) && next.trainerCall && next.leaderCall) {
       // 二人の判定が揃ったとき、一致していれば最終ジャッジを自動で埋める。
       // 割れている場合は話し合いが要るので空にして、明示的に押してもらう
@@ -1364,8 +1413,15 @@ export default function ShiftManager() {
     if (patch.curriculumId && before.curriculumId && patch.curriculumId !== before.curriculumId) {
       applyJudgmentToCurriculum(dateStr, assistantId, { ...before, removed: true });
     }
+    if ((next.finalCall || null) !== (before.finalCall || null)) {
+      // 最終ジャッジを確定（または変更）した人と時刻。カリキュラムの合格日はこれで決まる
+      next.finalBy = a ? a.id : null;
+      next.finalByName = a ? a.name : null;
+      next.finalAt = next.at;
+    }
     updateJudgments(dateStr, assistantId, l => l.map(e => (e.id === entryId ? next : e)));
     applyJudgmentToCurriculum(dateStr, assistantId, next);
+    logJudge('set', dateStr, assistantId, { entryId, patch, before: pickJudge(before), after: pickJudge(next) });
   }
 
   function toggleManualPairing(dateStr, trainerId, assistantId) {
@@ -2786,9 +2842,16 @@ export default function ShiftManager() {
                         <JudgmentBoundary>
                           <JudgmentPanel dateStr={ds} day={day} curriculum={curriculum}
                             staffLink={staffLink} nameById={nameById}
-                            onSet={setJudgment} onAdd={addJudgment} onRemove={removeJudgment}
-                            onAttendance={setAttendance} />
+                            onSet={asJudge(setJudgment)} onAdd={asJudge(addJudgment)} onRemove={asJudge(removeJudgment)}
+                            onAttendance={asJudge(setAttendance)}
+                            actor={judgeActor} onSwitchActor={() => setPendingJudge({ run: null })} />
                         </JudgmentBoundary>
+                      )}
+                      {pendingJudge && (
+                        <TrainerPinDialog trainers={trainers} masterPassword={masterPassword}
+                          onSetPin={setTrainerJudgePin}
+                          onOk={a => { setJudgeActor(a); const p = pendingJudge; setPendingJudge(null); if (p && p.run) p.run(); }}
+                          onCancel={() => setPendingJudge(null)} />
                       )}
                     </div>
                   )}

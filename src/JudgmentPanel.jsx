@@ -65,6 +65,16 @@ function writeMessage(item, info, finalCall, dateStr) {
   return '不合格なので、カリキュラムには日付を入れていません';
 }
 
+// 最終ジャッジを誰がいつ確定したか。この仕組みより前の判定には記録がない
+function FinalByLine({ j }) {
+  if (!j.finalByName) {
+    return <div style={{ fontSize: '10.5px', color: '#B0A99A', marginTop: '2px' }}>確定した人の記録なし（以前の判定）</div>;
+  }
+  const d = new Date(j.finalAt);
+  const when = isNaN(d) ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  return <div style={{ fontSize: '10.5px', color: '#8A8378', marginTop: '2px' }}>確定：{j.finalByName}（{when}）</div>;
+}
+
 function CallRow({ label, value, onPick, leader, strong, locked, lockMsg }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '9px', flexWrap: 'wrap' }}>
@@ -129,7 +139,7 @@ export function asEntryList(v) {
   return [];
 }
 
-export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nameById, onSet, onAdd, onRemove, onAttendance }) {
+export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nameById, onSet, onAdd, onRemove, onAttendance, actor, onSwitchActor }) {
   const [openFor, setOpenFor] = useState({});
   const label = (id, type) => (typeof nameById === 'function' ? (nameById(id, type) || '（名前なし）') : id);
 
@@ -190,9 +200,24 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
     g.items.push(c);
   });
 
+  const actorBar = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '11px', color: '#8A8378', marginBottom: '8px' }}>
+      {actor
+        ? <span>入力している人：<b style={{ color: '#2B2823' }}>{actor.name}</b></span>
+        : <span>判定はトレーナーだけが入れられます。最初に名前と番号を聞かれます。</span>}
+      {onSwitchActor && (
+        <button onClick={onSwitchActor}
+          style={{ fontSize: '11px', padding: '3px 10px', borderRadius: '6px', border: '1px solid #E2DCCC', background: '#FFFFFF', cursor: 'pointer', color: '#2B2823' }}>
+          {actor ? '交代する' : '名乗る'}
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div>
       {title}
+      {actorBar}
       {allMode ? (
         <div style={{ fontSize: '11px', color: '#8A8378', marginBottom: '10px', lineHeight: 1.7 }}>
           割り振りなしの日です。トレーナー全員で話して決めた結果を入れてください。
@@ -337,6 +362,7 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
                               {writeMessage(item, info, j.finalCall, dateStr)}
                             </div>
                           )}
+                          {j.finalCall && <FinalByLine j={j} />}
                         </div>
                       ) : (<>
                       <CallRow label={trainerName + 'の判定'} value={j.trainerCall}
@@ -359,6 +385,7 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
                               {writeMessage(item, info, j.finalCall, dateStr)}
                             </div>
                           )}
+                          {j.finalCall && <FinalByLine j={j} />}
                         </div>
                       )}
                       </>)}

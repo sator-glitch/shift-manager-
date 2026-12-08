@@ -17,12 +17,19 @@ export default function JudgmentStats({ practiceDays, nameById }) {
     Object.values((day && day.judgments) || {}).forEach(list => {
       (Array.isArray(list) ? list : [list]).forEach(j => {
       // ノーカウントとモデルキャンセルは、モデルの都合であって判断ではないので数えない
-      if (!j || j.status || j.mode === 'all' || !j.trainerId || !j.trainerCall || !j.leaderCall) return;
-      const r = rows[j.trainerId] || (rows[j.trainerId] = { total: 0, agree: 0, lenient: 0, strict: 0 });
+      if (!j || j.status || j.mode === 'all' || !j.leaderCall) return;
+      // 複数のトレーナーで見た場合は、トレーナーごとの判定（calls）をそれぞれリーダーと突き合わせる
+      const pairs = j.calls && Object.keys(j.calls).length
+        ? Object.entries(j.calls)
+        : (j.trainerId && j.trainerCall ? [[j.trainerId, j.trainerCall]] : []);
+      pairs.forEach(([tid, call]) => {
+      if (!tid || !call) return;
+      const r = rows[tid] || (rows[tid] = { total: 0, agree: 0, lenient: 0, strict: 0 });
       r.total += 1;
-      if (j.trainerCall === j.leaderCall) r.agree += 1;
-      else if (j.trainerCall === 'pass') r.lenient += 1; // トレーナーが合格・リーダーが不合格
-      else r.strict += 1;                                 // トレーナーが不合格・リーダーが合格
+      if (call === j.leaderCall) r.agree += 1;
+      else if (call === 'pass') r.lenient += 1; // トレーナーが合格・リーダーが不合格
+      else r.strict += 1;                       // トレーナーが不合格・リーダーが合格
+      });
       });
     });
   });

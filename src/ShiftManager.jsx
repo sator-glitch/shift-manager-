@@ -1385,7 +1385,7 @@ export default function ShiftManager() {
     const before = list.find(e => e.id === entryId);
     if (!before) return;
     const next = { ...before, ...patch, at: new Date().toISOString() };
-    if (!('finalCall' in patch) && next.trainerCall && next.leaderCall) {
+    if (!('finalCall' in patch) && !next.calls && next.trainerCall && next.leaderCall) {
       // 二人の判定が揃ったとき、一致していれば最終ジャッジを自動で埋める。
       // 割れている場合は話し合いが要るので空にして、明示的に押してもらう
       next.finalCall = next.trainerCall === next.leaderCall ? next.trainerCall : null;
@@ -1402,14 +1402,12 @@ export default function ShiftManager() {
     setPracticeDays(prev => {
       const day = prev[dateStr];
       if (!day) return prev;
+      // 1人のアシスタントを複数のトレーナーで見てもよい。押したトレーナーの担当だけを付け外しする
       const pairings = { ...(day?.dayPairings || {}) };
-      Object.keys(pairings).forEach(tid => {
-        pairings[tid] = (pairings[tid] || []).filter(aid => aid !== assistantId);
-      });
-      const currentInTrainer = (day?.dayPairings?.[trainerId] || []).includes(assistantId);
-      if (!currentInTrainer) {
-        pairings[trainerId] = [...(pairings[trainerId] || []), assistantId];
-      }
+      const currentInTrainer = (pairings[trainerId] || []).includes(assistantId);
+      pairings[trainerId] = currentInTrainer
+        ? (pairings[trainerId] || []).filter(aid => aid !== assistantId)
+        : [...(pairings[trainerId] || []), assistantId];
       const sessions = (day?.sessions || []).map(session => {
         const sessionTrainers = session.assigned?.trainers || [];
         const sessionAssistants = [];
@@ -2726,7 +2724,7 @@ export default function ShiftManager() {
                           const _pt = day?.dayParticipants || [];
                           return (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px', color: '#2B2823' }}>
-                              <div style={{ fontSize: '11px', color: '#8A8378' }}>担当を決めず、トレーナー全員で見ます。合否は全員で話して決めます。</div>
+                              <div style={{ fontSize: '11px', color: '#8A8378' }}>担当を決めず、トレーナー全員で見ます。合否はトレーナーそれぞれの判定と、全員で決めた結果を入れます。</div>
                               <div>トレーナー：{sortIdsByRank(Array.from(_ts), 'trainer').map(id => nameById(id, 'trainer')).join('、') || '未設定'}</div>
                               <div>アシスタント：{sortIdsByRank(_pt, 'assistant').map(id => nameById(id, 'assistant')).join('、') || 'Step 3で参加アシスタントを選んでください'}</div>
                             </div>
@@ -2740,7 +2738,7 @@ export default function ShiftManager() {
                          if (_at.length === 0 || _pt.length === 0) return null;
                          return (
                            <div style={{ marginBottom: '12px' }}>
-                             <div style={{ fontSize: '11px', color: '#8A8378', marginBottom: '8px' }}>トレーナーを選択してから、担当アシスタントをタップして手動で割り振れます。未割り振りの残りは「バランスよく自動割り振り」で均等に配置できます。</div>
+                             <div style={{ fontSize: '11px', color: '#8A8378', marginBottom: '8px' }}>トレーナーを選択してから、担当アシスタントをタップして手動で割り振れます。同じアシスタントを複数のトレーナーに割り振ると、その人たちで一緒に見る形になります。未割り振りの残りは「バランスよく自動割り振り」で均等に配置できます。</div>
                              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
                                {_at.map(tid => {
                                  const isSel = manualPairingTrainerId === tid;
@@ -2764,10 +2762,10 @@ export default function ShiftManager() {
                                      const _ao = _at.some(tid => tid !== manualPairingTrainerId && (day?.dayPairings?.[tid] || []).includes(aid));
                                      return (
                                        <button key={aid} onClick={() => toggleManualPairing(ds, manualPairingTrainerId, aid)}
-                                         style={{ fontSize: '12px', padding: '5px 10px', borderRadius: '8px', border: _ia ? '1px solid #4361EE' : '1px solid #E2DCCC', background: _ia ? '#4361EE' : (_ao ? '#F5F5F5' : '#FFFFFF'), color: _ia ? '#FFFFFF' : (_ao ? '#B0A99A' : '#2B2823'), cursor: 'pointer', fontWeight: _ia ? 700 : 500 }}>
+                                         style={{ fontSize: '12px', padding: '5px 10px', borderRadius: '8px', border: _ia ? '1px solid #4361EE' : '1px solid #E2DCCC', background: _ia ? '#4361EE' : '#FFFFFF', color: _ia ? '#FFFFFF' : '#2B2823', cursor: 'pointer', fontWeight: _ia ? 700 : 500 }}>
                                          {nameById(aid, 'assistant')}
                                          {_at2 && <span style={{ fontSize: '9px', marginLeft: '4px', padding: '1px 5px', borderRadius: '999px', background: assistantTypeColor(assistantTypes, _at2), color: '#FFFFFF', fontWeight: 700 }}>{_at2}</span>}
-                                         {_ao && !_ia && <span style={{ fontSize: '9px', marginLeft: '4px', color: '#B0A99A' }}>他に割済</span>}
+                                         {_ao && <span style={{ fontSize: '9px', marginLeft: '4px', color: _ia ? '#DCE3FF' : '#B0A99A' }}>他の人も担当</span>}
                                        </button>
                                      );
                                    })}

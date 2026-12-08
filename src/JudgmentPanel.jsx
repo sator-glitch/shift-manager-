@@ -141,12 +141,24 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
   const label = (id, type) => (typeof nameById === 'function' ? (nameById(id, type) || '（名前なし）') : id);
 
   const allMode = !!(day && day.dayAllTrainers);
+  const leaderId = (day && day.dayLeader) || null;
+  // その日のトレーナー（リーダーを除く）
+  const dayTrainerIds = [];
+  ((day && day.sessions) || []).forEach(s => ((s.assigned && s.assigned.trainers) || []).forEach(id => {
+    if (id && id !== leaderId && dayTrainerIds.indexOf(id) < 0) dayTrainerIds.push(id);
+  }));
+  // アシスタント1人に1つの判定欄。1人のアシスタントを複数のトレーナーで見ることがある
   const pairs = [];
   if (allMode) {
-    ((day && day.dayParticipants) || []).forEach(aid => pairs.push({ trainerId: null, assistantId: aid }));
+    ((day && day.dayParticipants) || []).forEach(aid => pairs.push({ trainerIds: dayTrainerIds, assistantId: aid }));
   } else {
     Object.entries((day && day.dayPairings) || {}).forEach(([tid, aids]) => {
-      (aids || []).forEach(aid => pairs.push({ trainerId: tid, assistantId: aid }));
+      if (tid === leaderId) return;
+      (aids || []).forEach(aid => {
+        let p = pairs.find(x => x.assistantId === aid);
+        if (!p) { p = { trainerIds: [], assistantId: aid }; pairs.push(p); }
+        if (p.trainerIds.indexOf(tid) < 0) p.trainerIds.push(tid);
+      });
     });
   }
 
@@ -197,7 +209,7 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
       {title}
       {allMode ? (
         <div style={{ fontSize: '11px', color: '#8A8378', marginBottom: '10px', lineHeight: 1.7 }}>
-          割り振りなしの日です。トレーナー全員で話して決めた結果を入れてください。
+          割り振りなしの日です。トレーナーそれぞれの合否を入れると、そろった時点で一致していれば最終の判定も入ります。割れたときは全員で話して決めた結果を入れてください。
         </div>
       ) : (
         <div style={{ fontSize: '11px', color: '#8A8378', marginBottom: '10px', lineHeight: 1.7 }}>
@@ -207,9 +219,12 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        {pairs.map(({ trainerId, assistantId }) => {
+        {pairs.map(({ trainerIds, assistantId }) => {
           const entries = asEntryList(((day && day.judgments) || {})[assistantId]);
-          const trainerName = allMode ? 'トレーナー全員' : label(trainerId, 'trainer');
+          const trainerId = trainerIds[0] || null;
+          // 複数のトレーナーで見る場合と、全員で見る日は、トレーナーごとに合否を入れる
+          const multi = allMode || trainerIds.length > 1;
+          const trainerName = allMode ? 'トレーナー全員' : trainerIds.map(t => label(t, 'trainer')).join('・');
           const addExtra = allMode ? { mode: 'all' } : undefined;
           const assistantName = label(assistantId, 'assistant');
           const linked = !!(staffLink && staffLink[assistantId]);
@@ -345,18 +360,54 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
                           途中のカウントなので、不合格でもこの日付が {item ? item.name : 'この項目'} に入ります
                         </div>
                       )}
-                      {allMode ? (
-                        <div>
-                          <CallRow label="全員で決めた判定" value={j.finalCall} strong
-                            locked={noItem} lockMsg="先に項目を選んでください"
-                            onPick={v => onSet(dateStr, assistantId, j.id, { finalCall: v, mode: 'all' })} />
-                          {j.finalCall && (
-                            <div style={{ fontSize: '11px', color: '#8A8378', marginTop: '4px' }}>
-                              {writeMessage(item, info, j.finalCall, dateStr)}
-                            </div>
+                      {multi ? (() => {
+                        const calls = j.calls || {};
+                        const useLeader = !allMode && !!leaderId;
+                        const allIn = trainerIds.every(t => calls[t]);
+                        const vals = trainerIds.map(t => calls[t]).concat(useLeader ? [j.leaderCall] : []);
+                        const complete = vals.length > 0 && vals.every(Boolean);
+                        const same = complete && vals.every(v => v === vals[0]);
+                        // 全員の判定がそろったら、一致していれば最終ジャッジを自動で埋める。割れていれば空にする
+                        const pick = (nextCalls, nextLeader) => {
+                          const patch = { calls: nextCalls };
+                          if (useLeader) patch.leaderCall = nextLeader;
+                          if (allMode) patch.mode = 'all';
+                          const vs = trainerIds.map(t => nextCalls[t]).concat(useLeader ? [nextLeader] : []);
+                          if (vs.every(Boolean)) patch.finalCall = vs.every(v => v === vs[0]) ? vs[0] : null;
+                          onSet(dateStr, assistantId, j.id, patch);
+                        };
+                        return (<>
+                          {trainerIds.length === 0 && (
+                            <div style={{ fontSize: '11px', color: '#B0A99A' }}>Step 1でこの日のトレーナーを選ぶと、名前ごとに合否を入れられます。</div>
                           )}
-                        </div>
-                      ) : (<>
+                          {trainerIds.map(t => (
+                            <CallRow key={t} label={label(t, 'trainer') + 'の判定'} value={calls[t] || null}
+                              locked={noItem} lockMsg="先に項目を選んでください"
+                              onPick={v => { const nc = { ...calls }; if (v) nc[t] = v; else delete nc[t]; pick(nc, j.leaderCall || null); }} />
+                          ))}
+                          {useLeader && (
+                            <CallRow label="リーダーの判定" value={j.leaderCall} leader
+                              locked={noItem || !allIn} lockMsg={noItem ? '先に項目を選んでください' : 'トレーナーの判定を先に'}
+                              onPick={v => pick(calls, v)} />
+                          )}
+                          <div style={{ borderTop: '1px dashed #E2DCCC', paddingTop: '9px' }}>
+                            <CallRow label={allMode ? '全員で決めた判定' : '最終ジャッジ'} value={j.finalCall} strong
+                              locked={noItem || (!allMode && !complete)} lockMsg={noItem ? '先に項目を選んでください' : '全員の判定を先に'}
+                              onPick={v => onSet(dateStr, assistantId, j.id, allMode ? { finalCall: v, mode: 'all' } : { finalCall: v })} />
+                            {same && <div style={{ fontSize: '11px', color: '#2B4A3A', fontWeight: 700, marginTop: '4px' }}>全員の判定が一致しています</div>}
+                            {complete && !same && !j.finalCall && (
+                              <div style={{ fontSize: '11px', color: '#A9742A', fontWeight: 700, marginTop: '4px' }}>
+                                判定が割れています。話し合った結果を入れてください。
+                              </div>
+                            )}
+                            {j.finalCall && (
+                              <div style={{ fontSize: '11px', color: '#8A8378', marginTop: '4px' }}>
+                                {writeMessage(item, info, j.finalCall, dateStr)}
+                              </div>
+                            )}
+                          </div>
+                        </>);
+                      })() : (<>
                       <CallRow label={trainerName + 'の判定'} value={j.trainerCall}
                         locked={noItem} lockMsg="先に項目を選んでください"
                         onPick={v => onSet(dateStr, assistantId, j.id, { trainerCall: v })} />

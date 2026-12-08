@@ -78,7 +78,7 @@ const IMGK={};for(const k in IMG)IMGK[nkey(k)]=IMG[k];
 const imgOf=p=>IMGK[nkey(p.name)]||'';
 function thumb(p,cls){const f=imgOf(p);return f?`<button type="button" class="th ${cls||''}" data-act="zoom" data-id="${esc(p.id)}" aria-label="${esc(p.name)}の写真を大きく表示"><img src="${IMGBASE}${f.includes('/')?'':'S/'}${esc(f)}" alt="" loading="lazy" decoding="async"></button>`:`<span class="th noimg ${cls||''}" aria-hidden="true">写真なし</span>`}
 function holdUI(st,p,ro,L){const hs=holdsOf(st,p.id);let h='';
-  if(hs.length)h+=`<div class="holds">${hs.map(x=>`<div class="hold"><span><b>取り置き ${x.qty}</b> ${esc(x.name||'名前なし')}<small>${esc(fmtTime(x.at))}</small></span>${ro?'':`<span class="hbtns"><button class="btn sm" data-act="hdone" data-id="${esc(x.id)}" aria-label="${esc(x.name)}さんの取り置きをお渡し済みにする">渡した</button><button class="btn sm ghost" data-act="hcancel" data-id="${esc(x.id)}" aria-label="${esc(x.name)}さんの取り置きを取り消す">取消</button></span>`}</div>`).join('')}</div>`;
+  if(hs.length)h+=`<div class="holds">${hs.map(x=>`<div class="hold"><span><b>取り置き ${x.qty}</b> ${esc(x.name||'名前なし')}<small>${esc(fmtTime(x.at))}</small></span>${ro?'':`<span class="hbtns"><button class="btn sm" data-act="hdone" data-id="${esc(x.id)}" aria-label="${esc(x.name)}さんの取り置きをお渡し済みにする">渡した</button><button class="btn sm ghost" data-act="hcancel" data-id="${esc(x.id)}" aria-label="${esc(x.name)}さんの取り置きを解除して在庫に戻す">取り置き解除</button></span>`}</div>`).join('')}</div>`;
   if(!ro&&S.hold&&S.hold.pid===p.id)h+=`<form class="holdf" data-pid="${esc(p.id)}"><label for="hn-${esc(p.id)}">スタイリスト名</label><input id="hn-${esc(p.id)}" data-h="name" value="${esc(S.hold.name)}" placeholder="名前を入力" autocomplete="off"><label for="hq-${esc(p.id)}">数</label><input id="hq-${esc(p.id)}" data-h="qty" class="n q" inputmode="numeric" value="${esc(S.hold.qty)}"><button class="btn pri" type="submit">保存</button><button class="btn ghost" type="button" data-act="hclose">やめる</button></form>`;
   return h}
 function viewMine(){
@@ -254,7 +254,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   else if(a==='hold'){S.hold={pid:id,name:LS.get('refa.stylist')||'',qty:'1'};render();setTimeout(()=>{const e=document.getElementById('hn-'+id);if(e)e.focus()},0)}
   else if(a==='hclose'){S.hold=null;render()}
   else if(a==='hdone'||a==='hcancel'){const s=sale(),st=S.store,h=holdsOf(st).find(x=>x.id===id);if(!s||!h)return;b.disabled=true;const upd={['holds/'+id]:null,at:new Date().toISOString()};if(a==='hdone')upd['sold/'+h.pid]=increment(h.qty);
-    try{await update(R('stock/'+s.id+'/'+st),upd);toast(a==='hdone'?`${h.name||''} の取り置きをお渡し済みにしました`:`${h.name||''} の取り置きを取り消しました`)}catch(x){toast('保存できませんでした。電波を確認してもう一度お試しください');b.disabled=false}}
+    try{await update(R('stock/'+s.id+'/'+st),upd);toast(a==='hdone'?`${h.name||''} の取り置きをお渡し済みにしました`:`${h.name||''} の取り置きを解除しました（在庫に戻しました）`)}catch(x){toast('保存できませんでした。電波を確認してもう一度お試しください');b.disabled=false}}
   else if(a==='addp'){draft().products.push({id:rid('p'),name:'',price:''});S.forceSet=true;render()}
   else if(a==='delp'){draft().products.splice(+id,1);S.forceSet=true;render()}
   else if(a==='adds'){const d=draft();d.stores.push({id:rid('s'),name:'店舗'+(d.stores.length+1)});S.forceSet=true;render()}

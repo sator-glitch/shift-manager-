@@ -1,4 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
+import IMG from './refa-images.json';
 import { getDatabase, ref, onValue, update, set, get, increment, runTransaction } from 'firebase/database';
 const firebaseConfig={apiKey:'AIzaSyD7tKI0K7tiNiB5kUMJS2lr3k0bRfjUXvE',authDomain:'aaaa-716d7.firebaseapp.com',databaseURL:'https://aaaa-716d7-default-rtdb.asia-southeast1.firebasedatabase.app',projectId:'aaaa-716d7',storageBucket:'aaaa-716d7.firebasestorage.app'};
 const fapp=getApps().length?getApp():initializeApp(firebaseConfig);
@@ -67,6 +68,11 @@ function renderHead(){
 }
 
 /* ---------- views ---------- */
+const IMGBASE='https://www.mtgec.jp/img/goods/';
+const nkey=n=>String(n||'').normalize('NFKC').replace(/\s+/g,'');
+const IMGK={};for(const k in IMG)IMGK[nkey(k)]=IMG[k];
+const imgOf=p=>IMGK[nkey(p.name)]||'';
+function thumb(p,cls){const f=imgOf(p);return f?`<button type="button" class="th ${cls||''}" data-act="zoom" data-id="${esc(p.id)}" aria-label="${esc(p.name)}の写真を大きく表示"><img src="${IMGBASE}S/${esc(f)}" alt="" loading="lazy" decoding="async"></button>`:`<span class="th noimg ${cls||''}" aria-hidden="true">写真なし</span>`}
 function viewMine(){
   const st=S.store,P=prods();
   if(!stores().length)return'<p class="empty">店舗がまだ登録されていません。</p>';
@@ -78,7 +84,7 @@ function viewMine(){
   const cards=list.map(p=>{const L=left(st,p.id),I=getI(st,p.id),So=getS(st,p.id),un=!isSet(st,p.id),cls=un?'':L<=0?'zero':L<=LOW?'low':'';
     const set=S.setMode?`<div class="setrow"><label for="i-${esc(p.id)}">今ある数</label><input id="i-${esc(p.id)}" class="n" inputmode="numeric" data-init="${esc(p.id)}" value="${un?'':L}" placeholder="入力" ${ro?'disabled':''}></div>`
       :`<div class="acts"><button class="btn pri" data-act="sell" data-id="${esc(p.id)}" ${ro||L<=0?'disabled':''}>売れた −1</button><button class="btn" data-act="back" data-id="${esc(p.id)}" ${ro||So<=0?'disabled':''} aria-label="販売を1つ戻す">戻す +1</button></div>`;
-    return`<div class="card ${cls}"><div><div class="pname">${esc(p.name)}</div></div><div class="left"><b class="n">${un?'':L}</b><small>${un?'':L<=0?'在庫なし':'残り'}</small></div>${set}</div>`}).join('');
+    return`<div class="card ${cls}">${thumb(p)}<div><div class="pname">${esc(p.name)}</div></div><div class="left"><b class="n">${un?'':L}</b><small>${un?'':L<=0?'在庫なし':'残り'}</small></div>${set}</div>`}).join('');
   return`<div class="bar"><select id="storesel" aria-label="店舗">${stores().map(s=>`<option value="${esc(s.id)}"${s.id===st?' selected':''}>${esc(s.name)}</option>`).join('')}</select>
     <select id="psel" class="grow" aria-label="商品をえらぶ"><option value="">すべての商品</option>${P.map(p=>`<option value="${esc(p.id)}"${p.id===S.pid?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
     <button class="btn ${S.setMode?'pri':''}" data-act="setmode">${S.setMode?'設定を終える':'在庫を設定'}</button></div>
@@ -102,13 +108,13 @@ function viewAll(){
     body='<div class="pl">'+list.map(p=>{let tot=0;const has=[],no=[];
       for(const t of T){const v=left(t.id,p.id);if(v>0){tot+=v;has.push([t,v])}else if(isSet(t.id,p.id))no.push(t)}
       has.sort((a,b)=>b[1]-a[1]);
-      const any=T.some(t=>isSet(t.id,p.id));return`<div class="pi ${tot<=0&&any?'zero':''}"><div class="ph"><span class="pname">${esc(p.name)}</span><span><b class="n">${tot}</b><small>全店の残り</small></span></div>
+      const any=T.some(t=>isSet(t.id,p.id));return`<div class="pi ${tot<=0&&any?'zero':''}"><div class="ph">${thumb(p,"sm")}<span class="pname">${esc(p.name)}</span><span><b class="n">${tot}</b><small>全店の残り</small></span></div>
       ${has.length?`<div class="chips">${has.map(([t,v])=>`<span class="chip ${v<=LOW?'l':''} ${t.id===S.store?'me':''}">${dot(t)}${esc(t.name)}<b class="n">${v}</b></span>`).join('')}</div>`:(any?'<div class="none">どの店舗にも残っていません</div>':'<div class="none">まだ在庫が入力されていません</div>')}
       ${no.length&&has.length?`<div class="none">在庫なし：${no.map(t=>esc(t.name)).join('、')}</div>`:''}</div>`}).join('')+'</div>';
   }else{
     const head=`<tr><th>商品</th>${T.map(s=>`<th class="${s.id===S.store?'me':''}">${dot(s)}${esc(s.name)}</th>`).join('')}<th>合計</th></tr>`;
     const rows=list.map(p=>{let tot=0;const tds=T.map(s=>{const v=left(s.id,p.id),un=!isSet(s.id,p.id);if(v>0)tot+=v;const c=un?'u':v<=0?'z':v<=LOW?'l':'';return`<td class="n ${c} ${s.id===S.store?'me':''}">${un?'':v}</td>`}).join('');
-      return`<tr><th>${esc(p.name)}</th>${tds}<td class="n"><b>${tot}</b></td></tr>`}).join('');
+      return`<tr><th><span class="tn">${thumb(p,"xs")}<span>${esc(p.name)}</span></span></th>${tds}<td class="n"><b>${tot}</b></td></tr>`}).join('');
     let grand=0;const tot=T.map(s=>{let t=0;for(const p of list)t+=Math.max(0,left(s.id,p.id));grand+=t;return`<td class="n ${s.id===S.store?'me':''}">${t}</td>`}).join('');
     const upd=T.map(s=>`<td class="note">${esc(fmtTime(base(s.id)?.at))}</td>`).join('');
     body=`<div class="scroll"><table><thead>${head}</thead><tbody>${rows}<tr class="tot"><th>合計</th>${tot}<td class="n">${grand}</td></tr><tr><th class="note">最終更新</th>${upd}<td></td></tr></tbody></table></div>`;
@@ -209,8 +215,13 @@ document.addEventListener('input',e=>{const t=e.target;
   else if(t.dataset.p!=null)draft().products[+t.dataset.p][t.dataset.f]=t.value;
   else if(t.dataset.s!=null)draft().stores[+t.dataset.s].name=t.value;
 });
+function openZoom(p){const f=imgOf(p);if(!f)return;const z=document.getElementById('zoom');z.querySelector('img').src=IMGBASE+'L/'+f;z.querySelector('p').textContent=p.name;z.hidden=false;z.querySelector('.zc').focus()}
+function closeZoom(){const z=document.getElementById('zoom');z.hidden=true;z.querySelector('img').removeAttribute('src')}
+document.getElementById('zoom').addEventListener('click',closeZoom);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeZoom()});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset?.init!=null)e.target.blur()});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,id=b.dataset.id;
+  if(a==='zoom'){const p=prods().find(x=>x.id===id);if(p)openZoom(p);return}
   if(a==='seed'){importSeed(b)}
   else if(a==='bknow'){b.disabled=true;try{await backup('手動');toast('バックアップしました');S.forceSet=true;render()}catch(e){toast('バックアップできませんでした')}b.disabled=false}
   else if(a==='bkdl'){downloadBk(id)}

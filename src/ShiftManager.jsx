@@ -181,6 +181,53 @@ function newSession(category) {
   };
 }
 
+// ── 同時に保存しても他の人の入力を消さないための合わせ込み ─────────────────
+// 店舗のデータは1つのJSONで保存しているため、そのまま書くと「後から保存した人」の
+// 画面の内容で丸ごと置き換わり、その間に他の人が入れた分が消える。
+// そこで保存直前にサーバーの最新を読み、「この画面で変えた所だけ」を重ねて書く。
+//   base   … この画面が最後にサーバーと一致していた内容
+//   next   … この画面の今の内容
+//   remote … いまサーバーにある内容
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function mergeMap(remote, base, next) {
+  const out = { ...(remote || {}) };
+  const b = base || {}, n = next || {};
+  new Set([...Object.keys(b), ...Object.keys(n)]).forEach(k => {
+    if (sameJson(b[k], n[k])) return;          // この画面では変えていない
+    if (n[k] === undefined) delete out[k]; else out[k] = n[k];
+  });
+  return out;
+}
+function mergeDay(remote, base, next) {
+  if (!remote || !base || !next) return next;
+  const out = { ...remote };
+  new Set([...Object.keys(base), ...Object.keys(next)]).forEach(k => {
+    if (sameJson(base[k], next[k])) return;
+    if (next[k] === undefined) { delete out[k]; return; }
+    // 判定と出欠はアシスタントごとに合わせる（別々のトレーナーが同時に入れるため）
+    if (k === 'judgments' || k === 'attendance') out[k] = mergeMap(remote[k], base[k], next[k]);
+    else out[k] = next[k];
+  });
+  return out;
+}
+function mergeWorkspace(remote, base, next) {
+  if (!remote || !base) return next;
+  const out = { ...remote };
+  Object.keys(next).forEach(k => {
+    if (k === 'practiceDays') return;
+    if (!sameJson(base[k], next[k])) out[k] = next[k];
+  });
+  const pb = base.practiceDays || {}, pn = next.practiceDays || {};
+  const pd = { ...(remote.practiceDays || {}) };
+  new Set([...Object.keys(pb), ...Object.keys(pn)]).forEach(d => {
+    if (sameJson(pb[d], pn[d])) return;
+    if (pn[d] === undefined) delete pd[d];
+    else pd[d] = mergeDay(pd[d], pb[d], pn[d]);
+  });
+  out.practiceDays = pd;
+  return out;
+}
+
 export default function ShiftManager() {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
@@ -318,8 +365,12 @@ export default function ShiftManager() {
     loadMasterPassword();
   }, []);
 
+  const syncedRef = React.useRef({ id: null, data: null }); // 最後にサーバーと一致していた内容
+  const loadedWsRef = React.useRef(null); // 画面に読み込み終わった店舗。別の店舗の中身を書き込まないための目印
+
   // Load data for the active workspace whenever it changes
   useEffect(() => {
+    loadedWsRef.current = null;
     if (!activeWorkspaceId) return;
     setLoaded(false);
     setSelectedDate(null);
@@ -328,6 +379,7 @@ export default function ShiftManager() {
         const res = await window.storage.get(workspaceDataKey(activeWorkspaceId));
         if (res && res.value) {
           const data = JSON.parse(res.value);
+          syncedRef.current = { id: activeWorkspaceId, data };
           setTrainers(data.trainers || []);
           setAssistants(data.assistants || []);
           setCategories(data.categories && data.categories.length ? data.categories : DEFAULT_CATEGORIES);
@@ -342,12 +394,20 @@ export default function ShiftManager() {
           setPracticeDays({});
         }
       } catch (e) {
+        // 通信の失敗などで読めなかったときに空の画面で始めると、その空の内容で
+        // 保存してしまい店舗のデータが消える。まだ一度も保存がない場合だけ空で始める
+        if (!(e && e.message === 'not found')) {
+          console.error('店舗データを読み込めませんでした', e);
+          alert('データを読み込めませんでした。通信を確認して、ページを開き直してください。');
+          return;
+        }
         setTrainers([]);
         setAssistants([]);
         setCategories(DEFAULT_CATEGORIES);
         setAssistantTypes(DEFAULT_ASSISTANT_TYPES);
         setPracticeDays({});
       }
+      loadedWsRef.current = activeWorkspaceId;
       setLoaded(true);
     }
     load();
@@ -363,9 +423,25 @@ export default function ShiftManager() {
       total: (stats.total || 0) + 1,
       daily: { ...(stats.daily || {}), [todayStr]: ((stats.daily || {})[todayStr] || 0) + 1 }
     };
-    const next = workspaces.map(w => w.id === activeWorkspaceId ? { ...w, visitStats: newStats } : w);
-    setWorkspaces(next);
-    window.storage.set(WORKSPACE_LIST_KEY, JSON.stringify(next)).catch(e => console.error('訪問カウントの保存に失敗しました', e));
+    setWorkspaces(workspaces.map(w => w.id === activeWorkspaceId ? { ...w, visitStats: newStats } : w));
+    // 一覧には店舗のパスワードも入っているので、手元の古い一覧で上書きしないよう
+    // 書く直前にサーバーの最新を読み、訪問回数だけを足して書き戻す
+    (async () => {
+      try {
+        const r = await window.storage.get(WORKSPACE_LIST_KEY);
+        const list = r && r.value ? JSON.parse(r.value) : null;
+        if (!Array.isArray(list) || !list.some(w => w.id === activeWorkspaceId)) return;
+        const latest = list.map(w => {
+          if (w.id !== activeWorkspaceId) return w;
+          const st = w.visitStats || { total: 0, daily: {} };
+          return { ...w, visitStats: {
+            total: (st.total || 0) + 1,
+            daily: { ...(st.daily || {}), [todayStr]: ((st.daily || {})[todayStr] || 0) + 1 },
+          } };
+        });
+        await window.storage.set(WORKSPACE_LIST_KEY, JSON.stringify(latest));
+      } catch (e) { console.error('訪問カウントの保存に失敗しました', e); }
+    })();
   }, [activeWorkspaceId]);
 
   // Step 5 の項目選択用にカリキュラムと対応表を読む。こちらからは一切書き込まない
@@ -390,7 +466,26 @@ export default function ShiftManager() {
     if (!workspaceId) return;
     setSaving(true);
     try {
-      await window.storage.set(workspaceDataKey(workspaceId), JSON.stringify(next));
+      let remote = null;
+      try {
+        const r = await window.storage.get(workspaceDataKey(workspaceId));
+        remote = r && r.value ? JSON.parse(r.value) : null;
+      } catch (e) { /* まだ無い・読めない場合はこの画面の内容をそのまま書く */ }
+      const base = syncedRef.current.id === workspaceId ? syncedRef.current.data : null;
+      const merged = mergeWorkspace(remote, base, next);
+      if (!sameJson(merged, remote)) {
+        await window.storage.set(workspaceDataKey(workspaceId), JSON.stringify(merged));
+      }
+      syncedRef.current = { id: workspaceId, data: merged };
+      // 他の人の入力が混ざった場合は、画面もその内容にそろえる
+      if (!sameJson(merged, next)) {
+        setTrainers(merged.trainers || []);
+        setAssistants(merged.assistants || []);
+        if (merged.categories && merged.categories.length) setCategories(merged.categories);
+        if (merged.assistantTypes && merged.assistantTypes.length) setAssistantTypes(merged.assistantTypes);
+        setStores(Array.isArray(merged.stores) ? merged.stores : []);
+        setPracticeDays(merged.practiceDays || {});
+      }
     } catch (e) {
       console.error('保存に失敗しました', e);
     }
@@ -399,6 +494,8 @@ export default function ShiftManager() {
 
   useEffect(() => {
     if (!loaded || !activeWorkspaceId) return;
+    // 店舗を切り替えた直後は、前の店舗の中身がまだ画面に残っているので書かない
+    if (loadedWsRef.current !== activeWorkspaceId) return;
     persist(activeWorkspaceId, { trainers, assistants, categories, assistantTypes, stores, practiceDays });
   }, [trainers, assistants, categories, assistantTypes, stores, practiceDays, loaded, activeWorkspaceId, persist]);
 
@@ -429,6 +526,10 @@ export default function ShiftManager() {
           return;
         }
       }
+
+      // 開いている全員のブラウザが1分ごとに書くと重くなるので、直近の世代が1時間以内なら取らない
+      const lastAt = snapshots.length > 0 ? Date.parse(snapshots[snapshots.length - 1].takenAt) : 0;
+      if (lastAt && Date.now() - lastAt < 60 * 60 * 1000) return;
 
       const snapshotStr = JSON.stringify({ workspaces: wsList, data });
       const lastStr = snapshots.length > 0 ? JSON.stringify({ workspaces: snapshots[snapshots.length - 1].workspaces, data: snapshots[snapshots.length - 1].data }) : null;

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>商品写真つき イメージ</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--ink:#16181d;--mut:#6b7080;--line:#e3e5ea;--silver:#f1f2f5;--acc:#c8264f;--accbg:#fbe8ed;--warn:#a35b00;--warnbg:#fff3df}
+*{box-sizing:border-box}
+body{margin:0;background:#dfe2e8;color:var(--ink);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif}
+.n{font-family:Outfit,sans-serif;font-variant-numeric:tabular-nums}
+.stage{display:flex;gap:40px;padding:28px;align-items:flex-start}
+.lab{font-weight:700;font-size:15px;margin:0 0 8px;color:#333}
+.pc{width:1000px;background:var(--bg);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.12);overflow:hidden}
+.ph{width:390px;background:var(--bg);border-radius:36px;border:10px solid #111;box-shadow:0 8px 30px rgba(0,0,0,.18);overflow:hidden;height:844px;position:relative}
+header{padding:16px 20px 0;border-bottom:1px solid var(--line)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h1{margin:0;font-size:26px;line-height:1.05}
+.ph h1{font-size:22px}
+.sale{font-size:12px;color:var(--mut)}
+nav{display:flex;gap:4px;margin-top:10px}
+nav span{font-weight:700;color:var(--mut);padding:8px 12px 10px;border-bottom:3px solid transparent;font-size:15px}
+nav span.on{color:var(--ink);border-color:var(--acc)}
+main{padding:14px 20px}
+.ph main{padding:12px 14px}
+.bar{display:flex;gap:8px;margin-bottom:12px}
+.sel{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;flex:1;background:#fff}
+.sel.s{flex:0 0 auto}
+.btn{font-weight:700;border-radius:12px;border:1px solid var(--line);background:var(--silver);padding:8px 12px;font-size:14px;white-space:nowrap;text-align:center}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.card{border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.card.low{background:var(--warnbg);border-color:transparent}
+.th{width:64px;height:64px;border-radius:12px;background:#f6f6f8;object-fit:contain;display:block;border:1px solid var(--line)}
+.ph .th{width:52px;height:52px;border-radius:10px}
+.noimg{display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--mut)}
+.pname{font-weight:700;line-height:1.3;font-size:15px}
+.ph .pname{font-size:14px}
+.left{text-align:right;line-height:1}.left b{font-size:36px}.left small{display:block;font-size:11px;color:var(--mut);margin-top:3px}
+.ph .left b{font-size:30px}
+.card.low .left b{color:var(--warn)}
+.acts{grid-column:1/-1;display:flex;gap:8px}.acts .pri{flex:1}
+.list{display:grid;gap:10px}
+.pi{border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.hd{display:flex;gap:10px;align-items:center}
+.hd .nm{flex:1;font-weight:700;font-size:14px;line-height:1.3}
+.hd b{font-size:26px}.hd small{font-size:11px;color:var(--mut);margin-left:3px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip{border-radius:99px;background:var(--silver);padding:3px 10px;font-size:13px;font-weight:700}.chip b{margin-left:5px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+thead th{font-size:12px;color:var(--mut);background:var(--silver);text-align:right}
+thead th:first-child,tbody th{text-align:left}
+tbody th{font-weight:500}
+td{text-align:right}td.l{color:var(--warn);font-weight:700}
+.tn{display:flex;align-items:center;gap:8px}
+.tn img{width:36px;height:36px;border-radius:8px;object-fit:contain;background:#f6f6f8;border:1px solid var(--line)}
+.sec{font-size:13px;font-weight:700;color:var(--mut);margin:18px 0 8px}
+.zoom{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:24px}
+.zoom div{background:#fff;border-radius:18px;padding:14px;text-align:center}
+.zoom img{width:280px;height:280px;object-fit:contain;display:block}
+.zoom p{margin:8px 0 0;font-weight:700;font-size:14px}
+.note{font-size:12px;color:var(--mut);margin-top:6px}
+</style></head><body>
+<div class="stage">
+ <div>
+  <p class="lab">PC版</p>
+  <div class="pc">
+   <header><div class="top"><h1>Refa 全店在庫</h1><span class="sale">期間 2026-27 冬セール（開催中）12/1〜1/15・残り38日</span></div><nav><span class="on">自店舗</span><span>全店一覧</span><span>設定</span></nav></header>
+   <main>
+    <div class="bar"><span class="sel s">Journey ▾</span><span class="sel">すべての商品 ▾</span><span class="btn">在庫を設定</span></div>
+    <div class="grid" id="pcgrid"></div>
+    <p class="sec">全店一覧（表）</p>
+    <table><thead><tr><th>商品</th><th>本店</th><th>Journey</th><th>SHIBUYA</th><th>GINZA</th><th>GINZA U</th><th>KICHIJOJI</th><th>UMEDA</th><th>合計</th></tr></thead><tbody id="pctab"></tbody></table>
+   </main>
+  </div>
+ </div>
+ <div>
+  <p class="lab">スマホ版（自店舗）</p>
+  <div class="ph">
+   <header><div class="top"><h1>Refa 全店在庫</h1></div><div class="sale">2026-27 冬セール・残り38日</div><nav><span class="on">自店舗</span><span>全店一覧</span><span>設定</span></nav></header>
+   <main><div class="bar"><span class="sel s">Journey ▾</span><span class="sel">すべての商品 ▾</span></div><div class="list" id="phmine"></div></main>
+  </div>
+ </div>
+ <div>
+  <p class="lab">スマホ版（全店一覧・商品ごと）</p>
+  <div class="ph">
+   <header><div class="top"><h1>Refa 全店在庫</h1></div><div class="sale">2026-27 冬セール・残り38日</div><nav><span>自店舗</span><span class="on">全店一覧</span><span>設定</span></nav></header>
+   <main><div class="bar"><span class="btn pri">商品ごと</span><span class="btn">表</span><span class="sel">すべての商品 ▾</span></div><div class="list" id="phall"></div></main>
+   <div class="zoom"><div><img id="zimg" alt=""><p>写真をタップすると大きく表示</p><p class="note">もう一度タップで閉じる</p></div></div>
+  </div>
+ </div>
+</div>
+<script>
+const I=c=>`https://www.mtgec.jp/img/goods/S/${c}.jpg`;
+const P=[
+ {n:'ビューテック ドライヤー SE W アイボリー',img:I('6414110101_90c505ba6e2b4e0494ec070280413435'),mine:3,all:[['本店',0],['Journey',3],['GINZA',3],['GINZA U',6],['KICHIJOJI',3],['UMEDA',1]]},
+ {n:'ハートコームアイロン ゴールド',img:I('6636710101_e6055825e0694a0ea60e6a2f596d11b4'),mine:2,all:[['本店',3],['Journey',2],['GINZA',2],['GINZA U',4],['KICHIJOJI',2],['UMEDA',20]]},
+ {n:'ハートコームアイロン アイラ ゴールド',img:I('6649710101_1888c6fe22e54d43b4e2e3020fe334d8'),mine:1,all:[['本店',2],['Journey',1],['GINZA',1],['GINZA U',3],['KICHIJOJI',1],['UMEDA',5]]},
+ {n:'リファオーラ AURA シャンパンゴールド',img:I('6338010101_c2c27b6e7d0645679158e19e8a05d32f'),mine:4,all:[['本店',1],['Journey',0],['GINZA',0],['GINZA U',3],['KICHIJOJI',0],['UMEDA',0]]},
+ {n:'アイラ ポイントキープ 8mL（写真なしの例）',img:'',mine:6,all:[['SHIBUYA',12],['GINZA U',6],['KICHIJOJI',6]]},
+];
+const th=(p,c)=>p.img?`<img class="${c||'th'}" src="${p.img}" alt="">`:`<span class="${c||'th'} noimg">写真なし</span>`;
+const card=p=>`<div class="card ${p.mine<=1?'low':''}">${th(p)}<div class="pname">${p.n}</div><div class="left"><b class="n">${p.mine}</b><small>残り</small></div><div class="acts"><span class="btn pri">売れた −1</span><span class="btn">戻す +1</span></div></div>`;
+document.getElementById('pcgrid').innerHTML=P.slice(0,3).map(card).join('');
+document.getElementById('phmine').innerHTML=P.slice(0,4).map(card).join('');
+const cols=['本店','Journey','SHIBUYA','GINZA','GINZA U','KICHIJOJI','UMEDA'];
+document.getElementById('pctab').innerHTML=P.map(p=>{const m=Object.fromEntries(p.all);let t=0;return`<tr><th><span class="tn">${p.img?`<img src="${p.img}" alt="">`:'<img alt="">'}${p.n}</span></th>${cols.map(c=>{const v=m[c];if(v>0)t+=v;return`<td class="n ${v===1?'l':''}">${v>0?v:''}</td>`}).join('')}<td class="n"><b>${t}</b></td></tr>`}).join('');
+document.getElementById('phall').innerHTML=P.map(p=>{const has=p.all.filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);const t=has.reduce((a,x)=>a+x[1],0);return`<div class="pi"><div class="hd">${th(p)}<span class="nm">${p.n}</span><span><b class="n">${t}</b><small>全店</small></span></div><div class="chips">${has.map(([s,v])=>`<span class="chip">${s}<b class="n">${v}</b></span>`).join('')}</div></div>`}).join('');
+document.getElementById('zimg').src=P[1].img.replace('/S/','/L/');
+</script>
+</body></html>

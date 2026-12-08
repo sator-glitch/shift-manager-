@@ -23,9 +23,9 @@ const storeName=id=>stores().find(s=>s.id===id)?.name||id;
 const dot=t=>{const c=/^#[0-9a-fA-F]{6}$/.test(t?.color||'')?t.color:'';return c?`<i class="dot" style="background:${c}"></i>`:''};
 function base(st){const s=sale();return s?S.raw[key(s.id,st)]:null}
 function getI(st,p){const s=sale();if(!s)return 0;const pp=pend[key(s.id,st)];if(pp&&p in pp.initial)return pp.initial[p];return Math.max(0,+(base(st)?.initial?.[p])||0)}
-function getS(st,p){const s=sale();if(!s)return 0;const pp=pend[key(s.id,st)];return Math.max(0,(+(base(st)?.sold?.[p])||0)+(pp?.sold?.[p]||0))}
+function getS(st,p){const s=sale();if(!s)return 0;const pp=pend[key(s.id,st)];return (+(base(st)?.sold?.[p])||0)+(pp?.sold?.[p]||0)}
 const left=(st,p)=>getI(st,p)-getS(st,p);
-function isSet(st,p){const s=sale();if(!s)return false;const pp=pend[key(s.id,st)];return !!(pp&&p in pp.initial)||base(st)?.initial?.[p]!=null||getS(st,p)>0}
+function isSet(st,p){const s=sale();if(!s)return false;const pp=pend[key(s.id,st)];return !!(pp&&p in pp.initial)||base(st)?.initial?.[p]!=null||getS(st,p)!==0}
 const fmtDate=s=>{if(!s)return'';const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s);return m?(+m[2])+'/'+(+m[3]):''};
 const fmtTime=iso=>{if(!iso)return'—';const d=new Date(iso);if(isNaN(d))return'—';const t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');return(d.toDateString()===new Date().toDateString())?t:(d.getMonth()+1)+'/'+d.getDate()+' '+t};
 function daysLeft(end){if(!end)return null;const [y,m,d]=end.split('-').map(Number);if(!y)return null;const e=new Date(y,m-1,d),n=new Date();n.setHours(0,0,0,0);return Math.round((e-n)/864e5)}
@@ -41,7 +41,7 @@ async function flush(k){
   try{
     const upd={};
     for(const p in pp.sold)if(pp.sold[p])upd['sold/'+p]=increment(pp.sold[p]);
-    for(const p in pp.initial){upd['initial/'+p]=pp.initial[p];if(!(p in pp.sold)){const cs=+(S.raw[k]?.sold?.[p])||0;if(cs<0)upd['sold/'+p]=0}}
+    for(const p in pp.initial)upd['initial/'+p]=pp.initial[p];
     upd.at=new Date().toISOString();
     delete pend[k];
     await update(R('stock/'+pp.sale+'/'+pp.store),upd);
@@ -83,7 +83,7 @@ function viewMine(){
   const ro=!S.canWrite||sale()?.id!==S.cfg?.active;
   const cards=list.map(p=>{const L=left(st,p.id),I=getI(st,p.id),So=getS(st,p.id),un=!isSet(st,p.id),cls=un?'':L<=0?'zero':L<=LOW?'low':'';
     const set=S.setMode?`<div class="setrow"><label for="i-${esc(p.id)}">今ある数</label><input id="i-${esc(p.id)}" class="n" inputmode="numeric" data-init="${esc(p.id)}" value="${un?'':L}" placeholder="入力" ${ro?'disabled':''}></div>`
-      :`<div class="acts"><button class="btn pri" data-act="sell" data-id="${esc(p.id)}" ${ro||L<=0?'disabled':''}>売れた −1</button><button class="btn" data-act="back" data-id="${esc(p.id)}" ${ro||So<=0?'disabled':''} aria-label="販売を1つ戻す">戻す +1</button></div>`;
+      :`<div class="acts"><button class="btn pri" data-act="sell" data-id="${esc(p.id)}" ${ro||L<=0?'disabled':''} aria-label="${esc(p.name)}を1つ減らす">−1</button><button class="btn" data-act="back" data-id="${esc(p.id)}" ${ro?'disabled':''} aria-label="${esc(p.name)}を1つ増やす">＋1</button></div>`;
     return`<div class="card ${cls}">${thumb(p)}<div><div class="pname">${esc(p.name)}</div></div><div class="left"><b class="n">${un?'':L}</b><small>${un?'':L<=0?'在庫なし':'残り'}</small></div>${set}</div>`}).join('');
   return`<div class="bar"><select id="storesel" aria-label="店舗">${stores().map(s=>`<option value="${esc(s.id)}"${s.id===st?' selected':''}>${esc(s.name)}</option>`).join('')}</select>
     <select id="psel" class="grow" aria-label="商品をえらぶ"><option value="">すべての商品</option>${P.map(p=>`<option value="${esc(p.id)}"${p.id===S.pid?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
@@ -119,7 +119,7 @@ function viewAll(){
     const upd=T.map(s=>`<td class="note">${esc(fmtTime(base(s.id)?.at))}</td>`).join('');
     body=`<div class="scroll"><table><thead>${head}</thead><tbody>${rows}<tr class="tot"><th>合計</th>${tot}<td class="n">${grand}</td></tr><tr><th class="note">最終更新</th>${upd}<td></td></tr></tbody></table></div>`;
   }
-  return bar+body+`<p class="note">数字はすべて「今残っている数」です。${lay==='table'?'赤は在庫なし、オレンジは残り1、空欄は未入力。':'残りの多い店舗から順に並びます。'}ほかの店舗で「売れた」を押すと自動で更新されます。</p>`;
+  return bar+body+`<p class="note">数字はすべて「今残っている数」です。${lay==='table'?'赤は在庫なし、オレンジは残り1、空欄は未入力。':'残りの多い店舗から順に並びます。'}ほかの店舗で「−1」「＋1」を押すと自動で更新されます。</p>`;
 }
 function draft(){if(!S.draft){const s=sale()||{};S.draft={stores:stores().map(x=>({...x})),products:prods().map(x=>({...x})),name:s.name||'',start:s.start||'',end:s.end||'',nn:'',ns:'',ne:'',copy:true}}return S.draft}
 async function hashPw(v){const t=new TextEncoder().encode('refa-stock:'+v);try{const b=await crypto.subtle.digest('SHA-256',t);return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of t)h=((h<<5)+h+c)>>>0;return'd'+h.toString(16)}}
@@ -232,8 +232,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   else if(a==='pick'){S.store=id;LS.set('refa.store',id);render()}
   else if(a==='setmode'){S.setMode=!S.setMode;render()}
   else if(a==='lay'){S.lay=id;render()}
-  else if(a==='sell'){const st=S.store,p=prods().find(x=>x.id===id);change(st,id,'sold',1);toast(`${p?.name||'商品'} を1つ販売にしました`,()=>change(st,id,'sold',-1))}
-  else if(a==='back'){change(S.store,id,'sold',-1)}
+  else if(a==='sell'){const st=S.store,p=prods().find(x=>x.id===id);change(st,id,'sold',1);toast(`${p?.name||'商品'} を1つ減らしました`,()=>change(st,id,'sold',-1))}
+  else if(a==='back'){const st=S.store,p=prods().find(x=>x.id===id);change(st,id,'sold',-1);toast(`${p?.name||'商品'} を1つ増やしました`,()=>change(st,id,'sold',1))}
   else if(a==='addp'){draft().products.push({id:rid('p'),name:'',price:''});S.forceSet=true;render()}
   else if(a==='delp'){draft().products.splice(+id,1);S.forceSet=true;render()}
   else if(a==='adds'){const d=draft();d.stores.push({id:rid('s'),name:'店舗'+(d.stores.length+1)});S.forceSet=true;render()}

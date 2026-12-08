@@ -72,7 +72,7 @@ const IMGBASE='https://www.mtgec.jp/img/goods/';
 const nkey=n=>String(n||'').normalize('NFKC').replace(/\s+/g,'');
 const IMGK={};for(const k in IMG)IMGK[nkey(k)]=IMG[k];
 const imgOf=p=>IMGK[nkey(p.name)]||'';
-function thumb(p,cls){const f=imgOf(p);return f?`<button type="button" class="th ${cls||''}" data-act="zoom" data-id="${esc(p.id)}" aria-label="${esc(p.name)}の写真を大きく表示"><img src="${IMGBASE}S/${esc(f)}" alt="" loading="lazy" decoding="async"></button>`:`<span class="th noimg ${cls||''}" aria-hidden="true">写真なし</span>`}
+function thumb(p,cls){const f=imgOf(p);return f?`<button type="button" class="th ${cls||''}" data-act="zoom" data-id="${esc(p.id)}" aria-label="${esc(p.name)}の写真を大きく表示"><img src="${IMGBASE}${f.includes('/')?'':'S/'}${esc(f)}" alt="" loading="lazy" decoding="async"></button>`:`<span class="th noimg ${cls||''}" aria-hidden="true">写真なし</span>`}
 function viewMine(){
   const st=S.store,P=prods();
   if(!stores().length)return'<p class="empty">店舗がまだ登録されていません。</p>';
@@ -215,7 +215,7 @@ document.addEventListener('input',e=>{const t=e.target;
   else if(t.dataset.p!=null)draft().products[+t.dataset.p][t.dataset.f]=t.value;
   else if(t.dataset.s!=null)draft().stores[+t.dataset.s].name=t.value;
 });
-function openZoom(p){const f=imgOf(p);if(!f)return;const z=document.getElementById('zoom');z.querySelector('img').src=IMGBASE+'L/'+f;z.querySelector('p').textContent=p.name;z.hidden=false;z.querySelector('.zc').focus()}
+function openZoom(p){const f=imgOf(p);if(!f)return;const z=document.getElementById('zoom');z.querySelector('img').src=IMGBASE+(f.includes('/')?f.replace(/^S\//,'L/'):'L/'+f);z.querySelector('p').textContent=p.name;z.hidden=false;z.querySelector('.zc').focus()}
 function closeZoom(){const z=document.getElementById('zoom');z.hidden=true;z.querySelector('img').removeAttribute('src')}
 document.getElementById('zoom').addEventListener('click',closeZoom);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeZoom()});

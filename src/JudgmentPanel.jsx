@@ -129,8 +129,15 @@ export function asEntryList(v) {
   return [];
 }
 
-export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nameById, onSet, onAdd, onRemove, onAttendance }) {
+// Step 1 の項目（基礎技術・カラー・ブロー・カット など）に対応するカリキュラムの分野か。
+// 「アシスタント基礎技術」「カラー技術」のように、分野名に Step 1 の項目名が含まれていれば対応とみなす
+function catMatches(currCat, sessionCats) {
+  return sessionCats.some(sc => sc && (currCat === sc || currCat.indexOf(sc) >= 0));
+}
+
+export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nameById, onSet, onAdd, onRemove, onAttendance, sessionCategories }) {
   const [openFor, setOpenFor] = useState({});
+  const [showAllFor, setShowAllFor] = useState({});
   const label = (id, type) => (typeof nameById === 'function' ? (nameById(id, type) || '（名前なし）') : id);
 
   const allMode = !!(day && day.dayAllTrainers);
@@ -154,19 +161,6 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
   const curricula = Array.isArray(curriculum && curriculum.curricula) ? curriculum.curricula : [];
   const records = (curriculum && curriculum.records) || {};
 
-  // その人がいま取り組んでいるはずの項目。単に「最初の未合格項目」を返すと、前のほうに
-  // 飛ばした項目が残っている人がずっと手前に引き戻されるため、最後に合格した項目より
-  // 後ろで、いちばん手前の未合格項目を返す。excludeIds は同じ日に既に選んでいる項目。
-  // 合格は順不同で付くので、「一番先まで進んだ所の次」ではなく
-  // 上から順に見てまだ記録のない最初の項目を初期値にする。
-  // こうしないと、手前の項目が一度飛ばされたあと候補に二度と出てこない。
-  function nextItemIdFor(assistantId, excludeIds) {
-    const sid = staffLink && staffLink[assistantId];
-    if (!sid) return '';
-    const rec = records[sid] || {};
-    const found = curricula.find(c => !rec[c.id] && (excludeIds || []).indexOf(c.id) < 0);
-    return found ? found.id : '';
-  }
   function skippedCountFor(assistantId) {
     const sid = staffLink && staffLink[assistantId];
     if (!sid) return 0;
@@ -189,6 +183,14 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
     if (!g) { g = { cat, items: [] }; byCategory.push(g); }
     g.items.push(c);
   });
+  // Step 1 の項目に対応する分野だけを候補に出す。対応する分野が1つもなければ全部出す
+  const dayCats = (sessionCategories || []).filter(Boolean);
+  const matchedCats = byCategory.filter(g => catMatches(g.cat, dayCats)).map(g => g.cat);
+  const groupsFor = (currentId, showAll) => {
+    if (showAll || matchedCats.length === 0) return byCategory;
+    const cur = curricula.find(c => c.id === currentId);
+    return byCategory.filter(g => matchedCats.includes(g.cat) || (cur && (cur.category || '未分類') === g.cat));
+  };
 
   return (
     <div>
@@ -247,7 +249,7 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
                 {att === 'late' && <LateBadge />}
                 <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
                   {attButtons}
-                  <button onClick={() => { setOpenFor(p => ({ ...p, [assistantId]: true })); onAdd(dateStr, assistantId, trainerId, nextItemIdFor(assistantId, []), addExtra); }}
+                  <button onClick={() => { setOpenFor(p => ({ ...p, [assistantId]: true })); onAdd(dateStr, assistantId, trainerId, '', addExtra); }}
                     style={{ fontSize: '11px', fontWeight: 600, padding: '5px 12px', borderRadius: '6px', border: '1px solid #E2DCCC', background: '#FAF8F4', cursor: 'pointer', color: '#2B2823' }}>
                     判定を記録する
                   </button>
@@ -255,8 +257,6 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
               </div>
             );
           }
-
-          const used = entries.map(e => e.curriculumId).filter(Boolean);
 
           return (
             <div key={assistantId} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -266,6 +266,9 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
                 const agreed = j.trainerCall && j.leaderCall && j.trainerCall === j.leaderCall;
                 const split = j.trainerCall && j.leaderCall && j.trainerCall !== j.leaderCall;
                 const skipped = j.status === 'nocount' || j.status === 'modelcancel';
+                const noItem = !j.curriculumId;
+                const showAll = !!showAllFor[j.id];
+                const groups = groupsFor(j.curriculumId, showAll);
 
                 return (
                   <div key={j.id} style={{ border: '1px solid #E2DCCC', borderRadius: '10px', padding: '12px 13px', background: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: '9px' }}>
@@ -296,9 +299,9 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
                     </div>
 
                     <select value={j.curriculumId || ''} onChange={e => onSet(dateStr, assistantId, j.id, { curriculumId: e.target.value })}
-                      style={{ width: '100%', fontSize: '12px', padding: '7px 9px', borderRadius: '6px', border: '1px solid #E2DCCC', background: '#FAF8F4', color: '#2B2823', fontFamily: 'inherit' }}>
-                      <option value="">項目を選ぶ</option>
-                      {byCategory.map(g => (
+                      style={{ width: '100%', fontSize: '12px', padding: '7px 9px', borderRadius: '6px', border: noItem ? '1px solid #B0746A' : '1px solid #E2DCCC', background: noItem ? '#FBF6F4' : '#FAF8F4', color: '#2B2823', fontFamily: 'inherit' }}>
+                      <option value="">項目を選んでください</option>
+                      {groups.map(g => (
                         <optgroup key={g.cat} label={g.cat}>
                           {g.items.map(c => (
                             <option key={c.id} value={c.id}>{c.name}{passedDateOf(assistantId, c.id) ? '　済' : ''}</option>
@@ -306,9 +309,23 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
                         </optgroup>
                       ))}
                     </select>
+                    {matchedCats.length > 0 && matchedCats.length < byCategory.length && (
+                      <div style={{ fontSize: '10.5px', color: '#8A8378', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span>{showAll ? 'すべての分野を表示しています' : 'この日の項目（' + dayCats.filter((c, i) => dayCats.indexOf(c) === i).join('・') + '）の分野だけ表示しています'}</span>
+                        <button type="button" onClick={() => setShowAllFor(p => ({ ...p, [j.id]: !showAll }))}
+                          style={{ fontSize: '10.5px', padding: '2px 8px', borderRadius: '6px', border: '1px solid #E2DCCC', background: '#FFFFFF', cursor: 'pointer', color: '#2B2823', fontFamily: 'inherit' }}>
+                          {showAll ? '絞り込みに戻す' : 'ほかの分野も出す'}
+                        </button>
+                      </div>
+                    )}
+                    {noItem && (
+                      <div style={{ fontSize: '10.5px', color: '#B0746A', fontWeight: 700 }}>
+                        項目を選ぶと、合否を入れられるようになります。
+                      </div>
+                    )}
                     {!linked && (
                       <div style={{ fontSize: '10.5px', color: '#B0746A' }}>
-                        この人はカリキュラム側と紐付いていないため、次の項目を自動で選べません。項目は手で選んでください。
+                        この人はカリキュラム側と紐付いていないため、合格日はカリキュラムに入りません。
                       </div>
                     )}
                     {linked && idx === 0 && skippedCountFor(assistantId) > 0 && (
@@ -331,6 +348,7 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
                       {allMode ? (
                         <div>
                           <CallRow label="全員で決めた判定" value={j.finalCall} strong
+                            locked={noItem} lockMsg="先に項目を選んでください"
                             onPick={v => onSet(dateStr, assistantId, j.id, { finalCall: v, mode: 'all' })} />
                           {j.finalCall && (
                             <div style={{ fontSize: '11px', color: '#8A8378', marginTop: '4px' }}>
@@ -340,13 +358,15 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
                         </div>
                       ) : (<>
                       <CallRow label={trainerName + 'の判定'} value={j.trainerCall}
+                        locked={noItem} lockMsg="先に項目を選んでください"
                         onPick={v => onSet(dateStr, assistantId, j.id, { trainerCall: v })} />
                       <CallRow label="リーダーの判定" value={j.leaderCall} leader
-                        locked={!j.trainerCall} lockMsg="トレーナーの判定を先に"
+                        locked={noItem || !j.trainerCall} lockMsg={noItem ? '先に項目を選んでください' : 'トレーナーの判定を先に'}
                         onPick={v => onSet(dateStr, assistantId, j.id, { leaderCall: v })} />
                       {(agreed || split) && (
                         <div style={{ borderTop: '1px dashed #E2DCCC', paddingTop: '9px' }}>
                           <CallRow label="最終ジャッジ" value={j.finalCall} strong
+                            locked={noItem} lockMsg="先に項目を選んでください"
                             onPick={v => onSet(dateStr, assistantId, j.id, { finalCall: v })} />
                           {agreed && <div style={{ fontSize: '11px', color: '#2B4A3A', fontWeight: 700, marginTop: '4px' }}>二人の判定が一致しています</div>}
                           {split && !j.finalCall && (
@@ -368,7 +388,7 @@ export default function JudgmentPanel({ dateStr, day, curriculum, staffLink, nam
               })}
 
               {entries.length > 0 && (
-                <button onClick={() => onAdd(dateStr, assistantId, trainerId, nextItemIdFor(assistantId, used), addExtra)}
+                <button onClick={() => onAdd(dateStr, assistantId, trainerId, '', addExtra)}
                   style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 600, padding: '4px 11px', borderRadius: '6px', border: '1px dashed #E2DCCC', background: 'transparent', cursor: 'pointer', color: '#8A8378' }}>
                   <Plus size={11} /> {assistantName} に項目を追加
                 </button>

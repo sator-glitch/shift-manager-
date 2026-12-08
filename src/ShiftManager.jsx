@@ -28,8 +28,38 @@ function isClosedOn(ws, dateStr, dayOfWeek) {
   return (ws.closedWeekdays || []).includes(dayOfWeek);
 }
 
-const DEFAULT_CATEGORIES = ['シャンプー', 'カラー', 'ブロー', 'カット'];
-const DEFAULT_ASSISTANT_TYPES = ['モデル', 'ウィッグ'];
+const DEFAULT_CATEGORIES = ['基礎技術', 'カラー', 'ブロー', 'カット'];
+const DEFAULT_ASSISTANT_TYPES = ['モデル', 'ウィッグ', 'ブリーチ'];
+
+// 以前は Step 1 の項目名が「シャンプー」だった。読み込んだときに「基礎技術」へそろえる
+const OLD_BASIC_CATEGORY = 'シャンプー';
+const BASIC_CATEGORY = '基礎技術';
+const renameCat = c => (c === OLD_BASIC_CATEGORY ? BASIC_CATEGORY : c);
+function normalizeCategories(list) {
+  const out = [];
+  (list && list.length ? list : DEFAULT_CATEGORIES).forEach(c => {
+    const n = renameCat(c);
+    if (!out.includes(n)) out.push(n);
+  });
+  return out;
+}
+// 参加アシスタントのタイプには、どの店舗でも「ブリーチ」を出す
+function normalizeAssistantTypes(list) {
+  const out = list && list.length ? [...list] : [...DEFAULT_ASSISTANT_TYPES];
+  if (!out.includes('ブリーチ')) out.push('ブリーチ');
+  return out;
+}
+function normalizePracticeDays(days) {
+  let changed = false;
+  const out = {};
+  Object.entries(days || {}).forEach(([ds, d]) => {
+    if (d && Array.isArray(d.sessions) && d.sessions.some(s => s && s.category === OLD_BASIC_CATEGORY)) {
+      changed = true;
+      out[ds] = { ...d, sessions: d.sessions.map(s => (s && s.category === OLD_BASIC_CATEGORY ? { ...s, category: BASIC_CATEGORY } : s)) };
+    } else out[ds] = d;
+  });
+  return changed ? out : (days || {});
+}
 
 // 練習項目ごとの色は、登録順（categories配列のインデックス）でこのパレットを巡回して自動的に割り当てる
 const CATEGORY_COLOR_PALETTE = [
@@ -61,8 +91,8 @@ function assistantTypeColor(assistantTypes, typeName) {
 }
 
 // ─── 所属店舗（1つのワークスペースに複数店舗が混ざるとき用）
-// シャンプーの時間帯だけは、アシスタントもトレーナー役として選べるようにする
-const SHAMPOO_CATEGORY = 'シャンプー';
+// 基礎技術（旧シャンプー）の時間帯だけは、アシスタントもトレーナー役として選べるようにする
+const SHAMPOO_CATEGORIES = ['基礎技術', 'シャンプー'];
 
 const STORE_COLOR_PALETTE = [
   '#4361EE', '#E63946', '#2A9D8F', '#F4A300',
@@ -171,7 +201,7 @@ function downloadJson(obj, filename) {
 function newSession(category) {
   return {
     id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
-    category: category || 'シャンプー',
+    category: category || BASIC_CATEGORY,
     startTime: '10:00',
     endTime: '10:45',
     trainerAvail: [],
@@ -329,10 +359,10 @@ export default function ShiftManager() {
           const data = JSON.parse(res.value);
           setTrainers(data.trainers || []);
           setAssistants(data.assistants || []);
-          setCategories(data.categories && data.categories.length ? data.categories : DEFAULT_CATEGORIES);
-          setAssistantTypes(data.assistantTypes && data.assistantTypes.length ? data.assistantTypes : DEFAULT_ASSISTANT_TYPES);
+          setCategories(normalizeCategories(data.categories));
+          setAssistantTypes(normalizeAssistantTypes(data.assistantTypes));
           setStores(Array.isArray(data.stores) ? data.stores : []);
-          setPracticeDays(data.practiceDays || {});
+          setPracticeDays(normalizePracticeDays(data.practiceDays));
         } else {
           setTrainers([]);
           setAssistants([]);
@@ -2501,7 +2531,7 @@ export default function ShiftManager() {
                           <div>
                             <div style={{ fontSize: '11px', color: '#9C9486', marginBottom: '6px', fontWeight: 600 }}>{isUnlocked ? 'トレーナー（クリックで担当に設定）' : 'トレーナー'}</div>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                              {isUnlocked ? (session.category === SHAMPOO_CATEGORY ? [...trainers, ...assistants] : trainers).map(t => {
+                              {isUnlocked ? (SHAMPOO_CATEGORIES.includes(session.category) ? [...trainers, ...assistants] : trainers).map(t => {
                                 const on = session.assigned?.trainers?.includes(t.id);
                                 const fromAssistants = isAssistantPerson(t.id);
                                 const count = trainerMonthCounts.find(tc => tc.id === t.id)?.byCategory?.[session.category] ?? 0;
@@ -2786,6 +2816,7 @@ export default function ShiftManager() {
                         <JudgmentBoundary>
                           <JudgmentPanel dateStr={ds} day={day} curriculum={curriculum}
                             staffLink={staffLink} nameById={nameById}
+                            sessionCategories={(day?.sessions || []).map(s => s.category)}
                             onSet={setJudgment} onAdd={addJudgment} onRemove={removeJudgment}
                             onAttendance={setAttendance} />
                         </JudgmentBoundary>

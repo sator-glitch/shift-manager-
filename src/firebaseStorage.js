@@ -1,16 +1,7 @@
-import { initializeApp } from 'firebase/app';
 import { getDatabase, ref, get, set, remove } from 'firebase/database';
+import { getAuth } from 'firebase/auth';
+import { app, firebaseConfig } from './firebaseApp.js';
 
-// ここにFirebaseコンソールで取得した接続情報を入れています
-const firebaseConfig = {
-  apiKey: "AIzaSyD7tKI0K7tiNiB5kUMJS2lr3k0bRfjUXvE",
-  authDomain: "aaaa-716d7.firebaseapp.com",
-  databaseURL: "https://aaaa-716d7-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "aaaa-716d7",
-  storageBucket: "aaaa-716d7.firebasestorage.app",
-};
-
-const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
 // Firebaseのキーには . $ # [ ] / が使えないため、安全な文字に変換する
@@ -44,7 +35,10 @@ export const firebaseStorage = {
 
   // キー名だけを1回のリクエストで取る（バックアップ用。全件の中身は落とさない）
   async listShallow(prefix) {
-    const r = await fetch(firebaseConfig.databaseURL + '/data.json?shallow=true');
+    // データベースに鍵をかけたあとはログインの証明（トークン）が要る
+    const user = getAuth(app).currentUser;
+    const token = user ? '&auth=' + encodeURIComponent(await user.getIdToken()) : '';
+    const r = await fetch(firebaseConfig.databaseURL + '/data.json?shallow=true' + token);
     if (!r.ok) throw new Error('listShallow failed');
     const all = await r.json();
     const keys = Object.keys(all || {});

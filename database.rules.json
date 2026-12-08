@@ -1,0 +1,25 @@
+{
+  "rules": {
+    "members": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "data": {
+      ".read": "auth != null && root.child('members').child(auth.uid).exists()",
+      ".write": "auth != null && root.child('members').child(auth.uid).exists()",
+      "$key": {
+        ".read": "$key.beginsWith('curriculum_backfill_ask_v1_') || $key.beginsWith('curriculum_backfill_v1_')",
+        ".write": "$key.beginsWith('curriculum_backfill_v1_')"
+      }
+    },
+    "refa": {
+      ".read": "auth != null && root.child('members').child(auth.uid).exists()",
+      ".write": "auth != null && root.child('members').child(auth.uid).exists()"
+    },
+    "refa_backups": {
+      ".read": "auth != null && root.child('members').child(auth.uid).exists()",
+      ".write": "auth != null && root.child('members').child(auth.uid).exists()"
+    }
+  }
+}

@@ -10,7 +10,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const S={db:null,cfg:null,cfgLoaded:false,sales:[],raw:{},view:'',store:LS.get('refa.store')||'',tab:LS.get('refa.tab')||'mine',
-  canEdit:true,canWrite:true,ready:false,err:'',stale:false,mode:'left',q:'',pid:'',np:{name:'',price:''},unlocked:(()=>{try{return sessionStorage.getItem('refa.unlock')==='1'}catch(e){return false}})(),setMode:false,draft:null};
+  canEdit:true,canWrite:true,ready:false,err:'',stale:false,mode:'left',q:'',pid:'',np:{name:'',price:''},unlocked:(()=>{try{return sessionStorage.getItem('refa.unlock')==='1'}catch(e){return false}})(),setMode:false,draft:null,sort:LS.get('refa.sort')||'asc',hold:null};
 const pend={},busy={},timers={};let unStock=null,stockFor='',toastT=0,undoFn=null;
 const LOW=1;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -24,8 +24,12 @@ const dot=t=>{const c=/^#[0-9a-fA-F]{6}$/.test(t?.color||'')?t.color:'';return c
 function base(st){const s=sale();return s?S.raw[key(s.id,st)]:null}
 function getI(st,p){const s=sale();if(!s)return 0;const pp=pend[key(s.id,st)];if(pp&&p in pp.initial)return pp.initial[p];return Math.max(0,+(base(st)?.initial?.[p])||0)}
 function getS(st,p){const s=sale();if(!s)return 0;const pp=pend[key(s.id,st)];return (+(base(st)?.sold?.[p])||0)+(pp?.sold?.[p]||0)}
-const left=(st,p)=>getI(st,p)-getS(st,p);
-function isSet(st,p){const s=sale();if(!s)return false;const pp=pend[key(s.id,st)];return !!(pp&&p in pp.initial)||base(st)?.initial?.[p]!=null||getS(st,p)!==0}
+function holdsOf(st,p){const h=base(st)?.holds;if(!h||typeof h!=='object')return[];return Object.entries(h).filter(([k,v])=>v&&v.pid&&(!p||v.pid===p)).map(([k,v])=>({id:k,pid:v.pid,qty:Math.max(1,+v.qty||1),name:String(v.name||''),at:v.at||''})).sort((a,b)=>String(a.at).localeCompare(String(b.at)))}
+const getH=(st,p)=>holdsOf(st,p).reduce((a,h)=>a+h.qty,0);
+const left=(st,p)=>getI(st,p)-getS(st,p)-getH(st,p);
+function sortBy(list,val){const dir=S.sort==='desc'?-1:1;return list.map((p,i)=>({p,i,v:val(p)})).sort((a,b)=>((a.v<=0)-(b.v<=0))||(dir*(a.v-b.v))||(a.i-b.i)).map(x=>x.p)}
+const sortSel=()=>`<select id="sortsel" aria-label="並び順"><option value="asc"${S.sort!=='desc'?' selected':''}>残り少ない順</option><option value="desc"${S.sort==='desc'?' selected':''}>残り多い順</option></select>`;
+function isSet(st,p){const s=sale();if(!s)return false;const pp=pend[key(s.id,st)];return !!(pp&&p in pp.initial)||base(st)?.initial?.[p]!=null||getS(st,p)!==0||getH(st,p)>0}
 const fmtDate=s=>{if(!s)return'';const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s);return m?(+m[2])+'/'+(+m[3]):''};
 const fmtTime=iso=>{if(!iso)return'—';const d=new Date(iso);if(isNaN(d))return'—';const t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');return(d.toDateString()===new Date().toDateString())?t:(d.getMonth()+1)+'/'+d.getDate()+' '+t};
 function daysLeft(end){if(!end)return null;const [y,m,d]=end.split('-').map(Number);if(!y)return null;const e=new Date(y,m-1,d),n=new Date();n.setHours(0,0,0,0);return Math.round((e-n)/864e5)}
@@ -73,21 +77,25 @@ const nkey=n=>String(n||'').normalize('NFKC').replace(/\s+/g,'');
 const IMGK={};for(const k in IMG)IMGK[nkey(k)]=IMG[k];
 const imgOf=p=>IMGK[nkey(p.name)]||'';
 function thumb(p,cls){const f=imgOf(p);return f?`<button type="button" class="th ${cls||''}" data-act="zoom" data-id="${esc(p.id)}" aria-label="${esc(p.name)}の写真を大きく表示"><img src="${IMGBASE}${f.includes('/')?'':'S/'}${esc(f)}" alt="" loading="lazy" decoding="async"></button>`:`<span class="th noimg ${cls||''}" aria-hidden="true">写真なし</span>`}
+function holdUI(st,p,ro,L){const hs=holdsOf(st,p.id);let h='';
+  if(hs.length)h+=`<div class="holds">${hs.map(x=>`<div class="hold"><span><b>取り置き ${x.qty}</b> ${esc(x.name||'名前なし')}<small>${esc(fmtTime(x.at))}</small></span>${ro?'':`<span class="hbtns"><button class="btn sm" data-act="hdone" data-id="${esc(x.id)}" aria-label="${esc(x.name)}さんの取り置きをお渡し済みにする">渡した</button><button class="btn sm ghost" data-act="hcancel" data-id="${esc(x.id)}" aria-label="${esc(x.name)}さんの取り置きを取り消す">取消</button></span>`}</div>`).join('')}</div>`;
+  if(!ro&&S.hold&&S.hold.pid===p.id)h+=`<form class="holdf" data-pid="${esc(p.id)}"><label for="hn-${esc(p.id)}">スタイリスト名</label><input id="hn-${esc(p.id)}" data-h="name" value="${esc(S.hold.name)}" placeholder="名前を入力" autocomplete="off"><label for="hq-${esc(p.id)}">数</label><input id="hq-${esc(p.id)}" data-h="qty" class="n q" inputmode="numeric" value="${esc(S.hold.qty)}"><button class="btn pri" type="submit">保存</button><button class="btn ghost" type="button" data-act="hclose">やめる</button></form>`;
+  return h}
 function viewMine(){
   const st=S.store,P=prods();
   if(!stores().length)return'<p class="empty">店舗がまだ登録されていません。</p>';
   if(!st||!stores().some(s=>s.id===st)){
     return`<h2>あなたの店舗を選んでください</h2><p class="note">この端末に記憶されます。あとで変更できます。</p><div class="stores">${stores().map(s=>`<button class="btn" data-act="pick" data-id="${esc(s.id)}">${dot(s)}${esc(s.name)}</button>`).join('')}</div>`}
-  const list=P.filter(p=>(!S.pid||p.id===S.pid)&&(S.setMode||isSet(st,p.id)));
+  const list=sortBy(P.filter(p=>(!S.pid||p.id===S.pid)&&(S.setMode||isSet(st,p.id))),p=>isSet(st,p.id)?left(st,p.id):-1);
   let tl=0,ts=0;for(const p of P){tl+=left(st,p.id);ts+=getS(st,p.id)}
   const ro=!S.canWrite||sale()?.id!==S.cfg?.active;
   const cards=list.map(p=>{const L=left(st,p.id),I=getI(st,p.id),So=getS(st,p.id),un=!isSet(st,p.id),cls=un?'':L<=0?'zero':L<=LOW?'low':'';
     const set=S.setMode?`<div class="setrow"><label for="i-${esc(p.id)}">今ある数</label><input id="i-${esc(p.id)}" class="n" inputmode="numeric" data-init="${esc(p.id)}" value="${un?'':L}" placeholder="入力" ${ro?'disabled':''}></div>`
-      :`<div class="acts"><button class="btn pri" data-act="sell" data-id="${esc(p.id)}" ${ro||L<=0?'disabled':''} aria-label="${esc(p.name)}を1つ減らす">−1</button><button class="btn" data-act="back" data-id="${esc(p.id)}" ${ro?'disabled':''} aria-label="${esc(p.name)}を1つ増やす">＋1</button></div>`;
+      :`<div class="acts"><button class="btn pri" data-act="sell" data-id="${esc(p.id)}" ${ro||L<=0?'disabled':''} aria-label="${esc(p.name)}を1つ減らす">−1</button><button class="btn" data-act="back" data-id="${esc(p.id)}" ${ro?'disabled':''} aria-label="${esc(p.name)}を1つ増やす">＋1</button><button class="btn hb" data-act="hold" data-id="${esc(p.id)}" ${ro||L<=0?'disabled':''}>取り置き</button></div>${holdUI(st,p,ro,L)}`;
     return`<div class="card ${cls}">${thumb(p)}<div><div class="pname">${esc(p.name)}</div></div><div class="left"><b class="n">${un?'':L}</b><small>${un?'':L<=0?'在庫なし':'残り'}</small></div>${set}</div>`}).join('');
   return`<div class="bar"><select id="storesel" aria-label="店舗">${stores().map(s=>`<option value="${esc(s.id)}"${s.id===st?' selected':''}>${esc(s.name)}</option>`).join('')}</select>
     <select id="psel" class="grow" aria-label="商品をえらぶ"><option value="">すべての商品</option>${P.map(p=>`<option value="${esc(p.id)}"${p.id===S.pid?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
-    <button class="btn ${S.setMode?'pri':''}" data-act="setmode">${S.setMode?'設定を終える':'在庫を設定'}</button></div>
+    ${sortSel()}<button class="btn ${S.setMode?'pri':''}" data-act="setmode">${S.setMode?'設定を終える':'在庫を設定'}</button></div>
   ${ro?`<div class="msg">${sale()?.id!==S.cfg?.active?'過去のセールを表示しています（閲覧のみ）。':'閲覧のみの権限です。'}</div>`:''}
   ${S.setMode?'<div class="msg">お店に今ある数を入力してください。入力した数がそのまま「残り」になります。</div>':''}
   <div class="sum"><div><b class="n">${tl}</b><span>${esc(storeName(st))}の残り合計</span></div><div><b class="n">${P.filter(p=>left(st,p.id)>0).length}</b><span>在庫ありの商品</span></div><div><b class="n">${P.filter(p=>isSet(st,p.id)&&left(st,p.id)<=0).length}</b><span>在庫なしの商品</span></div></div>
@@ -98,10 +106,10 @@ function viewMine(){
 function viewAll(){
   const P=prods(),T=stores();
   if(!P.length||!T.length)return'<p class="empty">商品または店舗がまだ登録されていません。</p>';
-  const list=P.filter(p=>(!S.pid||p.id===S.pid)&&T.some(t=>isSet(t.id,p.id)));
+  const tot0=p=>T.reduce((a,t)=>a+Math.max(0,left(t.id,p.id)),0);const list=sortBy(P.filter(p=>(!S.pid||p.id===S.pid)&&T.some(t=>isSet(t.id,p.id))),tot0);
   const lay=S.lay||(innerWidth<700?'card':'table');
   const bar=`<div class="bar"><div class="seg" role="group" aria-label="表示">${[['card','商品ごと'],['table','表']].map(([k,l])=>`<button data-act="lay" data-id="${k}" aria-pressed="${lay===k}">${l}</button>`).join('')}</div>
-    <select id="psel" class="grow" aria-label="商品をえらぶ"><option value="">すべての商品</option>${P.map(p=>`<option value="${esc(p.id)}"${p.id===S.pid?' selected':''}>${esc(p.name)}</option>`).join('')}</select></div>`;
+    <select id="psel" class="grow" aria-label="商品をえらぶ"><option value="">すべての商品</option>${P.map(p=>`<option value="${esc(p.id)}"${p.id===S.pid?' selected':''}>${esc(p.name)}</option>`).join('')}</select>${sortSel()}</div>`;
   if(!list.length)return bar+'<p class="empty">まだどの店舗も在庫を入力していません。</p>';
   let body='';
   if(lay==='card'){
@@ -110,7 +118,7 @@ function viewAll(){
       has.sort((a,b)=>b[1]-a[1]);
       const any=T.some(t=>isSet(t.id,p.id));return`<div class="pi ${tot<=0&&any?'zero':''}"><div class="ph">${thumb(p,"sm")}<span class="pname">${esc(p.name)}</span><span><b class="n">${tot}</b><small>全店の残り</small></span></div>
       ${has.length?`<div class="chips">${has.map(([t,v])=>`<span class="chip ${v<=LOW?'l':''} ${t.id===S.store?'me':''}">${dot(t)}${esc(t.name)}<b class="n">${v}</b></span>`).join('')}</div>`:(any?'<div class="none">どの店舗にも残っていません</div>':'<div class="none">まだ在庫が入力されていません</div>')}
-      ${no.length&&has.length?`<div class="none">在庫なし：${no.map(t=>esc(t.name)).join('、')}</div>`:''}</div>`}).join('')+'</div>';
+      ${no.length&&has.length?`<div class="none">在庫なし：${no.map(t=>esc(t.name)).join('、')}</div>`:''}${(()=>{const hl=T.flatMap(t=>holdsOf(t.id,p.id).map(x=>esc(t.name)+' '+x.qty+'（'+esc(x.name||'名前なし')+'）'));return hl.length?`<div class="none hnote">取り置き中：${hl.join('、')}</div>`:''})()}</div>`}).join('')+'</div>';
   }else{
     const head=`<tr><th>商品</th>${T.map(s=>`<th class="${s.id===S.store?'me':''}">${dot(s)}${esc(s.name)}</th>`).join('')}<th>合計</th></tr>`;
     const rows=list.map(p=>{let tot=0;const tds=T.map(s=>{const v=left(s.id,p.id),un=!isSet(s.id,p.id);if(v>0)tot+=v;const c=un?'u':v<=0?'z':v<=LOW?'l':'';return`<td class="n ${c} ${s.id===S.store?'me':''}">${un?'':v}</td>`}).join('');
@@ -205,12 +213,14 @@ document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target
 document.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='salesel'){goSale(t.value)}
   else if(t.id==='psel'){S.pid=t.value;render()}
+  else if(t.id==='sortsel'){S.sort=t.value==='desc'?'desc':'asc';LS.set('refa.sort',S.sort);render()}
   else if(t.id==='storesel'){S.store=t.value;LS.set('refa.store',S.store);render()}
-  else if(t.dataset.init!=null){const v=parseInt(String(t.value).replace(/[^\d]/g,''),10);if(isNaN(v)){t.value=isSet(S.store,t.dataset.init)?left(S.store,t.dataset.init):'';return}const n=Math.min(v,99999),pid=t.dataset.init,ni=n+getS(S.store,pid);if(ni!==getI(S.store,pid)||!isSet(S.store,pid))change(S.store,pid,'initial',ni);else t.value=n}
+  else if(t.dataset.init!=null){const v=parseInt(String(t.value).replace(/[^\d]/g,''),10);if(isNaN(v)){t.value=isSet(S.store,t.dataset.init)?left(S.store,t.dataset.init):'';return}const n=Math.min(v,99999),pid=t.dataset.init,ni=n+getS(S.store,pid)+getH(S.store,pid);if(ni!==getI(S.store,pid)||!isSet(S.store,pid))change(S.store,pid,'initial',ni);else t.value=n}
   else if(t.dataset.d==='copy'){draft().copy=t.checked}
 });
 document.addEventListener('input',e=>{const t=e.target;
-  if(t.dataset.np!=null){S.np[t.dataset.np]=t.value}
+  if(t.dataset.h!=null&&S.hold){S.hold[t.dataset.h]=t.value}
+  else if(t.dataset.np!=null){S.np[t.dataset.np]=t.value}
   else if(t.dataset.d&&t.type!=='checkbox')draft()[t.dataset.d]=t.value;
   else if(t.dataset.p!=null)draft().products[+t.dataset.p][t.dataset.f]=t.value;
   else if(t.dataset.s!=null)draft().stores[+t.dataset.s].name=t.value;
@@ -220,6 +230,13 @@ function closeZoom(){const z=document.getElementById('zoom');z.hidden=true;z.que
 document.getElementById('zoom').addEventListener('click',closeZoom);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeZoom()});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset?.init!=null)e.target.blur()});
+document.addEventListener('submit',async e=>{const f=e.target;if(!f.classList||!f.classList.contains('holdf'))return;e.preventDefault();
+  const s=sale(),st=S.store,pid=f.dataset.pid,hd=S.hold;if(!s||!hd||hd.pid!==pid)return;
+  const name=String(hd.name||'').trim();if(!name){toast('スタイリスト名を入力してください');const i=document.getElementById('hn-'+pid);if(i)i.focus();return}
+  const q=parseInt(String(hd.qty).replace(/[^\d]/g,''),10)||1,L=left(st,pid);if(q>L){toast('残り'+Math.max(0,L)+'個までしか取り置きできません');return}
+  const btn=f.querySelector('button[type=submit]');if(btn)btn.disabled=true;
+  try{await update(R('stock/'+s.id+'/'+st),{['holds/'+rid('h')]:{pid,qty:q,name,at:new Date().toISOString()},at:new Date().toISOString()});LS.set('refa.stylist',name);S.hold=null;toast(name+' の取り置きを保存しました');render()}
+  catch(x){toast('保存できませんでした。電波を確認してもう一度お試しください');if(btn)btn.disabled=false}});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,id=b.dataset.id;
   if(a==='zoom'){const p=prods().find(x=>x.id===id);if(p)openZoom(p);return}
   if(a==='seed'){importSeed(b)}
@@ -234,6 +251,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   else if(a==='lay'){S.lay=id;render()}
   else if(a==='sell'){const st=S.store,p=prods().find(x=>x.id===id);change(st,id,'sold',1);toast(`${p?.name||'商品'} を1つ減らしました`,()=>change(st,id,'sold',-1))}
   else if(a==='back'){const st=S.store,p=prods().find(x=>x.id===id);change(st,id,'sold',-1);toast(`${p?.name||'商品'} を1つ増やしました`,()=>change(st,id,'sold',1))}
+  else if(a==='hold'){S.hold={pid:id,name:LS.get('refa.stylist')||'',qty:'1'};render();setTimeout(()=>{const e=document.getElementById('hn-'+id);if(e)e.focus()},0)}
+  else if(a==='hclose'){S.hold=null;render()}
+  else if(a==='hdone'||a==='hcancel'){const s=sale(),st=S.store,h=holdsOf(st).find(x=>x.id===id);if(!s||!h)return;b.disabled=true;const upd={['holds/'+id]:null,at:new Date().toISOString()};if(a==='hdone')upd['sold/'+h.pid]=increment(h.qty);
+    try{await update(R('stock/'+s.id+'/'+st),upd);toast(a==='hdone'?`${h.name||''} の取り置きをお渡し済みにしました`:`${h.name||''} の取り置きを取り消しました`)}catch(x){toast('保存できませんでした。電波を確認してもう一度お試しください');b.disabled=false}}
   else if(a==='addp'){draft().products.push({id:rid('p'),name:'',price:''});S.forceSet=true;render()}
   else if(a==='delp'){draft().products.splice(+id,1);S.forceSet=true;render()}
   else if(a==='adds'){const d=draft();d.stores.push({id:rid('s'),name:'店舗'+(d.stores.length+1)});S.forceSet=true;render()}

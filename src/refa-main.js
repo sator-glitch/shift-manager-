@@ -9,7 +9,7 @@ const R=p=>ref(fdb,p?'refa/'+p:'refa');
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const S={db:null,cfg:null,cfgLoaded:false,sales:[],raw:{},view:'',store:LS.get('refa.store')||'',tab:LS.get('refa.tab')||'mine',
+const S={db:null,cfg:null,cfgLoaded:false,sales:[],raw:{},view:'',store:'',tab:'mine',
   canEdit:true,canWrite:true,ready:false,err:'',stale:false,mode:'left',q:'',pid:'',np:{name:'',price:''},unlocked:(()=>{try{return sessionStorage.getItem('refa.unlock')==='1'}catch(e){return false}})(),setMode:false,draft:null,sort:LS.get('refa.sort')||'asc',hold:null};
 const pend={},busy={},timers={};let unStock=null,stockFor='',toastT=0,undoFn=null;
 const LOW=1;
@@ -85,7 +85,7 @@ function viewMine(){
   const st=S.store,P=prods();
   if(!stores().length)return'<p class="empty">店舗がまだ登録されていません。</p>';
   if(!st||!stores().some(s=>s.id===st)){
-    return`<h2>あなたの店舗を選んでください</h2><p class="note">この端末に記憶されます。あとで変更できます。</p><div class="stores">${stores().map(s=>`<button class="btn" data-act="pick" data-id="${esc(s.id)}">${dot(s)}${esc(s.name)}</button>`).join('')}</div>`}
+    return`<h2>あなたの店舗を選んでください</h2><p class="note">開くたびにここから選びます。上の選択欄で、あとから店舗を変えられます。</p><div class="stores">${stores().map(s=>`<button class="btn" data-act="pick" data-id="${esc(s.id)}"><span>${dot(s)}${esc(s.name)}</span><small class="upd">${base(s.id)?.at?'最終更新 '+esc(fmtTime(base(s.id).at)):'まだ更新なし'}</small></button>`).join('')}</div>`}
   const list=sortBy(P.filter(p=>(!S.pid||p.id===S.pid)&&(S.setMode||isSet(st,p.id))),p=>isSet(st,p.id)?left(st,p.id):-1);
   let tl=0,ts=0;for(const p of P){tl+=left(st,p.id);ts+=getS(st,p.id)}
   const ro=!S.canWrite||sale()?.id!==S.cfg?.active;

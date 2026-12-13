@@ -86,7 +86,11 @@ function viewMine(){
   if(!stores().length)return'<p class="empty">店舗がまだ登録されていません。</p>';
   if(!st||!stores().some(s=>s.id===st)){
     return`<h2>あなたの店舗を選んでください</h2><p class="note">開くたびにここから選びます。上の選択欄で、あとから店舗を変えられます。</p><div class="stores">${stores().map(s=>`<button class="btn" data-act="pick" data-id="${esc(s.id)}"><span>${dot(s)}${esc(s.name)}</span><small class="upd">${base(s.id)?.at?'最終更新 '+esc(fmtTime(base(s.id).at)):'まだ更新なし'}</small></button>`).join('')}</div>`}
-  const list=sortBy(P.filter(p=>(!S.pid||p.id===S.pid)&&(S.setMode||isSet(st,p.id))),p=>isSet(st,p.id)?left(st,p.id):-1);
+  const vis=P.filter(p=>(!S.pid||p.id===S.pid)&&(S.setMode||isSet(st,p.id)));
+  const ok=[sale()?.id,st,S.sort,S.pid,S.setMode?1:0,S.stockReady?1:0].join('|');
+  if(!S.ord||S.ord.k!==ok)S.ord={k:ok,ids:sortBy(vis,p=>isSet(st,p.id)?left(st,p.id):-1).map(p=>p.id)};
+  const pos=new Map(S.ord.ids.map((id,i)=>[id,i])),at=p=>pos.has(p.id)?pos.get(p.id):1e6+P.indexOf(p);
+  const list=vis.slice().sort((a,b)=>at(a)-at(b));
   let tl=0,ts=0;for(const p of P){tl+=left(st,p.id);ts+=getS(st,p.id)}
   const ro=!S.canWrite||sale()?.id!==S.cfg?.active;
   const cards=list.map(p=>{const L=left(st,p.id),I=getI(st,p.id),So=getS(st,p.id),un=!isSet(st,p.id),cls=un?'':L<=0?'zero':L<=LOW?'low':'';
@@ -209,7 +213,7 @@ function render(){
 }
 
 /* ---------- events ---------- */
-document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;S.tab=b.dataset.tab;S.draft=null;LS.set('refa.tab',S.tab);render()});
+document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;S.tab=b.dataset.tab;S.draft=null;S.ord=null;LS.set('refa.tab',S.tab);render()});
 document.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='salesel'){goSale(t.value)}
   else if(t.id==='psel'){S.pid=t.value;render()}
@@ -279,8 +283,8 @@ function goSale(id){S.view=id;S.pid='';S.draft=null;S.forceSet=true;try{if(locat
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==S.view&&S.sales.some(x=>x.id===h)){S.view=h;S.pid='';S.draft=null;S.forceSet=true;subStock();render()}});
 /* ---------- data ---------- */
 const arr=x=>Array.isArray(x)?x.filter(Boolean):x&&typeof x==='object'?Object.keys(x).sort((a,b)=>a-b).map(k=>x[k]).filter(Boolean):[];
-function subStock(){const s=sale();const id=s?s.id:'';if(id===stockFor)return;stockFor=id;if(unStock){unStock();unStock=null}S.raw={};if(!id||!S.db)return;
-  unStock=onValue(R('stock/'+id),snap=>{const v=snap.val()||{},r={};for(const st in v)r[key(id,st)]=v[st];S.raw=r;render()},()=>{S.err='在庫データを読み込めませんでした。ページを開き直してください。';render()})}
+function subStock(){const s=sale();const id=s?s.id:'';if(id===stockFor)return;stockFor=id;if(unStock){unStock();unStock=null}S.raw={};S.stockReady=false;S.ord=null;if(!id||!S.db)return;
+  unStock=onValue(R('stock/'+id),snap=>{const v=snap.val()||{},r={};for(const st in v)r[key(id,st)]=v[st];S.raw=r;S.stockReady=true;render()},()=>{S.err='在庫データを読み込めませんでした。ページを開き直してください。';render()})}
 async function importSeed(btn){
   if(btn)btn.disabled=true;
   try{const seed=(await import('./refa-seed.json')).default;await update(R(''),seed);toast('データを読み込みました')}

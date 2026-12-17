@@ -13,6 +13,7 @@ export default defineConfig({
         shampoo: resolve(__dirname, 'shampoo.html'),
         model: resolve(__dirname, 'model.html'),
         refa: resolve(__dirname, 'refa.html'),
+        guide: resolve(__dirname, 'guide.html'),
       },
     },
   },

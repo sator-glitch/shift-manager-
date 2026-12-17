@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Trash2, Calendar, Users, Shuffle, X, ChevronLeft, ChevronRight, Download, Tag, Upload, Save, CalendarOff, BookOpen, Pencil, Droplets } from 'lucide-react';
+import { Plus, Trash2, Calendar, Users, Shuffle, X, ChevronLeft, ChevronRight, Download, Tag, Upload, Save, CalendarOff, BookOpen, Pencil, Droplets, HelpCircle } from 'lucide-react';
 import { brandColor, needsBorder } from './storeColors.js';
 import CurriculumApp from './Curriculum.jsx';
 import JudgmentPanel, { countInfoOf, splitCountName, asEntryList } from './JudgmentPanel.jsx';
@@ -1650,6 +1650,12 @@ export default function ShiftManager() {
           <div style={{ marginTop: '8px' }}>
             <a href="/shampoo.html" style={{ width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '14px 18px', borderRadius: '12px', border: '1px solid #E2DCCC', background: '#FFFFFF', color: '#1F1C18', fontSize: '14px', fontWeight: 700, cursor: 'pointer', textDecoration: 'none' }}>
               <Droplets size={16} /> シャンプーチェック
+            </a>
+          </div>
+
+          <div style={{ marginTop: '8px' }}>
+            <a href="/guide.html" style={{ width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '14px 18px', borderRadius: '12px', border: '1px solid #E2DCCC', background: '#FFFFFF', color: '#1F1C18', fontSize: '14px', fontWeight: 700, cursor: 'pointer', textDecoration: 'none' }}>
+              <HelpCircle size={16} /> 使い方（勉強会シフト）
             </a>
           </div>
 
